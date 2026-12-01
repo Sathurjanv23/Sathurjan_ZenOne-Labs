@@ -1,0 +1,497 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import cookieParser from 'cookie-parser';
+import { createHash } from 'crypto';
+import { json } from 'express';
+import helmet from 'helmet';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { AuthRateLimitGuard } from '../src/auth/auth-rate-limit.guard';
+import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
+
+const APP_ORIGIN = 'http://localhost:3000';
+
+function assertDisposableTestDatabase(url: string): void {
+  const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
+  const isTestDb = url.includes('_test') || url.includes('test');
+  if (!isLocal && !isTestDb) {
+    throw new Error(
+      'Refusing to run destructive integration tests against a non-test database URL',
+    );
+  }
+}
+
+describe('TaskFlow API Integration (PostgreSQL)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let rateLimitGuard: AuthRateLimitGuard;
+
+  beforeAll(async () => {
+    const dbUrl =
+      process.env.TEST_DATABASE_URL ||
+      process.env.DATABASE_URL ||
+      'postgresql://taskflow:change-me-local-dev-only@localhost:5432/taskflow_test';
+
+    assertDisposableTestDatabase(dbUrl);
+
+    process.env.NODE_ENV = 'test';
+    process.env.DATABASE_URL = dbUrl;
+    process.env.DIRECT_URL = dbUrl;
+    process.env.APP_ORIGIN = APP_ORIGIN;
+    process.env.SWAGGER_ENABLED = 'false';
+    process.env.AUTH_RATE_LIMIT_MAX = '5';
+    process.env.AUTH_RATE_LIMIT_WINDOW_MS = '60000';
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.use(helmet());
+    app.use(cookieParser());
+    app.use(json({ limit: '100kb' }));
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.useGlobalFilters(new AllExceptionsFilter());
+
+    await app.init();
+
+    dataSource = app.get(DataSource);
+    await dataSource.runMigrations();
+    rateLimitGuard = app.get(AuthRateLimitGuard);
+  }, 30000);
+
+  beforeEach(async () => {
+    rateLimitGuard.reset();
+    await dataSource.query('TRUNCATE TABLE sessions, tasks, users CASCADE');
+  });
+
+  afterAll(async () => {
+    if (app) {
+      await app.close();
+    }
+  });
+
+  async function registerAndLogin(
+    email: string,
+    password = 'valid-password-123',
+  ): Promise<{ cookie: string; userId: string }> {
+    const reg = await request(app.getHttpServer())
+      .post('/auth/register')
+      .set('Origin', APP_ORIGIN)
+      .send({ email, password })
+      .expect(201);
+
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .set('Origin', APP_ORIGIN)
+      .send({ email, password })
+      .expect(200);
+
+    const setCookie = login.headers['set-cookie'] as unknown as string[];
+    const cookie = setCookie[0].split(';')[0];
+    return { cookie, userId: reg.body.id as string };
+  }
+
+  describe('Authentication & Security', () => {
+    it('registers a user, normalizes email, hashes password with Argon2id, and omits secrets', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Origin', APP_ORIGIN)
+        .send({
+          email: '  Alice.Example@Example.COM ',
+          password: 'secure-password-1234',
+        })
+        .expect(201);
+
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(res.body).toEqual({
+        id: expect.any(String),
+        email: 'alice.example@example.com',
+        role: 'USER',
+      });
+      expect(res.body.passwordHash).toBeUndefined();
+
+      const rows = (await dataSource.query(
+        'SELECT email, password_hash, role FROM users WHERE id = $1',
+        [res.body.id],
+      )) as Array<{ email: string; password_hash: string; role: string }>;
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0].email).toBe('alice.example@example.com');
+      expect(rows[0].password_hash).toMatch(/^\$argon2id\$/);
+      expect(rows[0].password_hash).not.toBe('secure-password-1234');
+      expect(rows[0].role).toBe('USER');
+    });
+
+    it('rejects invalid email, short password, client-supplied role, and unknown fields', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Origin', APP_ORIGIN)
+        .send({ email: 'not-an-email', password: 'valid-password-123' })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Origin', APP_ORIGIN)
+        .send({ email: 'short@example.com', password: 'short' })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Origin', APP_ORIGIN)
+        .send({
+          email: 'admin-attempt@example.com',
+          password: 'valid-password-123',
+          role: 'ADMIN',
+        })
+        .expect(400);
+    });
+
+    it('returns 409 on duplicate email and handles concurrent duplicate registration safely', async () => {
+      const payload = {
+        email: 'dup@example.com',
+        password: 'valid-password-123',
+      };
+
+      const [r1, r2] = await Promise.all([
+        request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Origin', APP_ORIGIN)
+          .send(payload),
+        request(app.getHttpServer())
+          .post('/auth/register')
+          .set('Origin', APP_ORIGIN)
+          .send({ ...payload, email: 'DUP@Example.com' }),
+      ]);
+
+      const statuses = [r1.status, r2.status].sort();
+      expect(statuses).toEqual([201, 409]);
+    });
+
+    it('logs in, sets secure cookie attributes, stores SHA-256 token hash, and supports /auth/me + /auth/logout', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .set('Origin', APP_ORIGIN)
+        .send({ email: 'bob@example.com', password: 'valid-password-123' })
+        .expect(201);
+
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .send({ email: 'BOB@example.com', password: 'valid-password-123' })
+        .expect(200);
+
+      expect(loginRes.headers['cache-control']).toBe('no-store');
+      expect(loginRes.body.token).toBeUndefined();
+
+      const setCookies = loginRes.headers['set-cookie'] as unknown as string[];
+      expect(setCookies).toBeDefined();
+      const rawSetCookie = setCookies[0];
+      expect(rawSetCookie).toContain('taskflow_session=');
+      expect(rawSetCookie).toContain('HttpOnly');
+      expect(rawSetCookie).toContain('SameSite=Lax');
+      expect(rawSetCookie).toContain('Path=/');
+
+      const cookiePair = rawSetCookie.split(';')[0];
+      const rawToken = cookiePair.split('=')[1];
+      const expectedHash = createHash('sha256').update(rawToken).digest('hex');
+
+      const sessionRows = (await dataSource.query(
+        'SELECT token_hash FROM sessions WHERE user_id = $1',
+        [loginRes.body.id],
+      )) as Array<{ token_hash: string }>;
+      expect(sessionRows).toHaveLength(1);
+      expect(sessionRows[0].token_hash).toBe(expectedHash);
+      expect(sessionRows[0].token_hash).not.toBe(rawToken);
+
+      const meRes = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', cookiePair)
+        .expect(200);
+      expect(meRes.body).toEqual({
+        id: loginRes.body.id,
+        email: 'bob@example.com',
+        role: 'USER',
+      });
+
+      const logoutRes = await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookiePair)
+        .expect(204);
+      expect(logoutRes.headers['set-cookie'][0]).toContain(
+        'taskflow_session=;',
+      );
+
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', cookiePair)
+        .expect(401);
+    });
+
+    it('rejects wrong password, unknown account, missing session, and expired session with 401', async () => {
+      const { cookie, userId } = await registerAndLogin('carol@example.com');
+
+      const badPass = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .send({ email: 'carol@example.com', password: 'wrong-password-123' })
+        .expect(401);
+
+      const unknown = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .send({
+          email: 'nobody@example.com',
+          password: 'wrong-password-123',
+        })
+        .expect(401);
+
+      expect(badPass.body.message).toBe(unknown.body.message);
+
+      await request(app.getHttpServer()).get('/auth/me').expect(401);
+
+      await dataSource.query(
+        "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 hour' WHERE user_id = $1",
+        [userId],
+      );
+
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', cookie)
+        .expect(401);
+    });
+
+    it('rejects missing, null, and untrusted Origin headers on auth mutations with 403', async () => {
+      for (const path of ['/auth/register', '/auth/login', '/auth/logout']) {
+        await request(app.getHttpServer()).post(path).send({}).expect(403);
+        await request(app.getHttpServer())
+          .post(path)
+          .set('Origin', 'null')
+          .send({})
+          .expect(403);
+        await request(app.getHttpServer())
+          .post(path)
+          .set('Origin', 'https://attacker.example.com')
+          .send({})
+          .expect(403);
+      }
+    });
+
+    it('throttles repeated login attempts with 429 and Retry-After', async () => {
+      for (let i = 0; i < 10; i += 1) {
+        await request(app.getHttpServer())
+          .post('/auth/login')
+          .set('Origin', APP_ORIGIN)
+          .send({
+            email: 'throttle@example.com',
+            password: 'wrong-password-123',
+          })
+          .expect(401);
+      }
+
+      const throttled = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .send({
+          email: 'throttle@example.com',
+          password: 'wrong-password-123',
+        })
+        .expect(429);
+
+      expect(throttled.headers['retry-after']).toBeDefined();
+      expect(throttled.body.code).toBe('RATE_LIMITED');
+    });
+  });
+
+  describe('Tasks CRUD & Ownership Protection', () => {
+    it('rejects unauthenticated access and invalid Origin on task mutations', async () => {
+      await request(app.getHttpServer()).get('/tasks').expect(401);
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .send({ title: 'Test', dueDate: '2026-12-05' })
+        .expect(401);
+
+      const { cookie } = await registerAndLogin('origin-task@example.com');
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Cookie', cookie)
+        .send({ title: 'No Origin', dueDate: '2026-12-05' })
+        .expect(403);
+    });
+
+    it('creates, retrieves, updates, lists with pagination/sorting, and deletes owned tasks', async () => {
+      const { cookie } = await registerAndLogin('tasks-owner@example.com');
+
+      const t1 = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Second due',
+          dueDate: '2026-12-10',
+        })
+        .expect(201);
+
+      expect(t1.body.status).toBe('TODO');
+      expect(t1.body.description).toBe('');
+      expect(t1.body.dueDate).toBe('2026-12-10');
+      expect(t1.body.ownerId).toBeUndefined();
+
+      const t2 = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'First due',
+          description: 'Urgent item',
+          status: 'IN_PROGRESS',
+          dueDate: '2026-12-03',
+        })
+        .expect(201);
+
+      const fetched = await request(app.getHttpServer())
+        .get(`/tasks/${t2.body.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(fetched.body.title).toBe('First due');
+
+      const updated = await request(app.getHttpServer())
+        .put(`/tasks/${t2.body.id}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'First due updated',
+          description: 'Completed item',
+          status: 'COMPLETED',
+          dueDate: '2026-12-04',
+        })
+        .expect(200);
+      expect(updated.body.status).toBe('COMPLETED');
+      expect(updated.body.dueDate).toBe('2026-12-04');
+
+      const page1 = await request(app.getHttpServer())
+        .get('/tasks?page=1&limit=1&sort=dueDate&order=asc')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(page1.body.total).toBe(2);
+      expect(page1.body.totalPages).toBe(2);
+      expect(page1.body.items).toHaveLength(1);
+      expect(page1.body.items[0].id).toBe(t2.body.id);
+
+      await request(app.getHttpServer())
+        .delete(`/tasks/${t2.body.id}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      await request(app.getHttpServer())
+        .get(`/tasks/${t2.body.id}`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('validates task fields, UUIDs, calendar dates, and rejects ownerId injection', async () => {
+      const { cookie, userId } = await registerAndLogin('validate@example.com');
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Injected owner',
+          dueDate: '2026-12-05',
+          ownerId: userId,
+        })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Bad leap day',
+          dueDate: '2026-02-29',
+        })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Bad status',
+          status: 'ARCHIVED',
+          dueDate: '2026-12-05',
+        })
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .get('/tasks/not-a-uuid')
+        .set('Cookie', cookie)
+        .expect(400);
+
+      await request(app.getHttpServer())
+        .get('/tasks/00000000-0000-4000-8000-000000000000')
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('enforces strict per-user ownership isolation (IDOR protection)', async () => {
+      const userA = await registerAndLogin('usera@example.com');
+      const userB = await registerAndLogin('userb@example.com');
+
+      const createdByA = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userA.cookie)
+        .send({ title: 'User A secret task', dueDate: '2026-12-05' })
+        .expect(201);
+
+      const listB = await request(app.getHttpServer())
+        .get('/tasks')
+        .set('Cookie', userB.cookie)
+        .expect(200);
+      expect(listB.body.items).toHaveLength(0);
+
+      await request(app.getHttpServer())
+        .get(`/tasks/${createdByA.body.id}`)
+        .set('Cookie', userB.cookie)
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .put(`/tasks/${createdByA.body.id}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userB.cookie)
+        .send({
+          title: 'Hijacked',
+          description: 'Nope',
+          status: 'COMPLETED',
+          dueDate: '2026-12-05',
+        })
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .delete(`/tasks/${createdByA.body.id}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userB.cookie)
+        .expect(404);
+
+      const stillExistsForA = await request(app.getHttpServer())
+        .get(`/tasks/${createdByA.body.id}`)
+        .set('Cookie', userA.cookie)
+        .expect(200);
+      expect(stillExistsForA.body.title).toBe('User A secret task');
+    });
+  });
+});

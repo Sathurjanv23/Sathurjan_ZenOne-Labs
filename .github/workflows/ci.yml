@@ -60,6 +60,14 @@ jobs:
           DIRECT_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
         run: npm run migration:run
 
+      - name: Integration tests (PostgreSQL)
+        env:
+          TEST_DATABASE_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          DATABASE_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          DIRECT_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          APP_ORIGIN: http://localhost:3000
+        run: npm run test:int
+
   web:
     name: Web (lint, typecheck, test, build)
     runs-on: ubuntu-latest

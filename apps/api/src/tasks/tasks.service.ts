@@ -1,0 +1,153 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { TaskEntity } from '../database/entities/task.entity';
+import { TaskStatus } from '../database/enums';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
+import {
+  PaginatedTasksResponseDto,
+  TaskResponseDto,
+} from './dto/task-response.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
+
+@Injectable()
+export class TasksService {
+  constructor(
+    @InjectRepository(TaskEntity)
+    private readonly tasksRepository: Repository<TaskEntity>,
+  ) {}
+
+  async create(ownerId: string, dto: CreateTaskDto): Promise<TaskResponseDto> {
+    const task = this.tasksRepository.create({
+      ownerId,
+      title: dto.title,
+      description: dto.description ?? '',
+      status: dto.status ?? TaskStatus.TODO,
+      dueDate: dto.dueDate,
+    });
+
+    const saved = await this.tasksRepository.save(task);
+    return this.toResponse(saved);
+  }
+
+  async list(
+    ownerId: string,
+    query: ListTasksQueryDto,
+  ): Promise<PaginatedTasksResponseDto> {
+    const sortColumn =
+      query.sort === 'createdAt' ? 'task.createdAt' : 'task.dueDate';
+    const orderDirection = query.order.toUpperCase() as 'ASC' | 'DESC';
+    const skip = (query.page - 1) * query.limit;
+
+    const [rows, total] = await this.tasksRepository
+      .createQueryBuilder('task')
+      .where('task.ownerId = :ownerId', { ownerId })
+      .orderBy(sortColumn, orderDirection)
+      .addOrderBy('task.id', 'ASC')
+      .skip(skip)
+      .take(query.limit)
+      .getManyAndCount();
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / query.limit);
+
+    return {
+      items: rows.map((row) => this.toResponse(row)),
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages,
+    };
+  }
+
+  async findOne(ownerId: string, taskId: string): Promise<TaskResponseDto> {
+    const task = await this.tasksRepository.findOne({
+      where: { id: taskId, ownerId },
+    });
+
+    if (!task) {
+      throw new NotFoundException({
+        code: 'TASK_NOT_FOUND',
+        message: 'Task not found',
+      });
+    }
+
+    return this.toResponse(task);
+  }
+
+  async update(
+    ownerId: string,
+    taskId: string,
+    dto: UpdateTaskDto,
+  ): Promise<TaskResponseDto> {
+    const result = await this.tasksRepository
+      .createQueryBuilder()
+      .update(TaskEntity)
+      .set({
+        title: dto.title,
+        description: dto.description,
+        status: dto.status,
+        dueDate: dto.dueDate,
+      })
+      .where('id = :taskId AND owner_id = :ownerId', { taskId, ownerId })
+      .returning('*')
+      .execute();
+
+    if (!result.affected || result.affected === 0) {
+      throw new NotFoundException({
+        code: 'TASK_NOT_FOUND',
+        message: 'Task not found',
+      });
+    }
+
+    const updatedRow = result.raw[0] as Record<string, unknown>;
+    return {
+      id: String(updatedRow.id),
+      title: String(updatedRow.title),
+      description: String(updatedRow.description),
+      status: updatedRow.status as TaskStatus,
+      dueDate: this.formatDateOnly(updatedRow.due_date),
+      createdAt: new Date(updatedRow.created_at as string | Date).toISOString(),
+      updatedAt: new Date(updatedRow.updated_at as string | Date).toISOString(),
+    };
+  }
+
+  async remove(ownerId: string, taskId: string): Promise<void> {
+    const result = await this.tasksRepository.delete({
+      id: taskId,
+      ownerId,
+    });
+
+    if (!result.affected || result.affected === 0) {
+      throw new NotFoundException({
+        code: 'TASK_NOT_FOUND',
+        message: 'Task not found',
+      });
+    }
+  }
+
+  private toResponse(task: TaskEntity): TaskResponseDto {
+    return {
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      status: task.status,
+      dueDate: this.formatDateOnly(task.dueDate),
+      createdAt: task.createdAt.toISOString(),
+      updatedAt: task.updatedAt.toISOString(),
+    };
+  }
+
+  private formatDateOnly(value: unknown): string {
+    if (typeof value === 'string') {
+      return value.slice(0, 10);
+    }
+    if (value instanceof Date) {
+      const year = value.getFullYear();
+      const month = String(value.getMonth() + 1).padStart(2, '0');
+      const day = String(value.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+    return String(value).slice(0, 10);
+  }
+}
