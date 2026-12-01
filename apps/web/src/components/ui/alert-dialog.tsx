@@ -30,6 +30,10 @@ export function AlertDialog({
   const descId = React.useId();
   const cancelBtnRef = React.useRef<HTMLButtonElement>(null);
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const onCancelRef = React.useRef(onCancel);
+  const isLoadingRef = React.useRef(isLoading);
+  onCancelRef.current = onCancel;
+  isLoadingRef.current = isLoading;
 
   React.useEffect(() => {
     if (!open) {
@@ -40,9 +44,9 @@ export function AlertDialog({
     cancelBtnRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
+      if (event.key === 'Escape' && !isLoadingRef.current) {
         event.preventDefault();
-        onCancel();
+        onCancelRef.current();
       }
     };
 
@@ -51,7 +55,7 @@ export function AlertDialog({
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, isLoading, onCancel]);
+  }, [open]);
 
   if (!open) {
     return null;

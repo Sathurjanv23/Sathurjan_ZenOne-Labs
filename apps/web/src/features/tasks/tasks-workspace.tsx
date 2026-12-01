@@ -61,6 +61,10 @@ export function TasksWorkspace() {
     setFormOpen(true);
   };
 
+  const handleCloseForm = React.useCallback(() => {
+    setFormOpen(false);
+  }, []);
+
   const handleStatusChange = async (task: TaskItem, nextStatus: TaskStatus) => {
     if (task.status === nextStatus || pendingStatusTaskId === task.id) {
       return;
@@ -379,7 +383,7 @@ export function TasksWorkspace() {
       {/* Create / Edit modal */}
       <TaskFormDialog
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={handleCloseForm}
         task={editingTask}
       />
 

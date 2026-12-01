@@ -50,17 +50,22 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
     },
   });
 
+  const taskId = task?.id ?? null;
+  const taskRef = React.useRef(task);
+  taskRef.current = task;
+
   React.useEffect(() => {
     if (open) {
+      const current = taskRef.current;
       setServerError(null);
       reset({
-        title: task?.title ?? '',
-        description: task?.description ?? '',
-        status: task?.status ?? 'TODO',
-        dueDate: task?.dueDate ?? getLocalTodayYmd(),
+        title: current?.title ?? '',
+        description: current?.description ?? '',
+        status: current?.status ?? 'TODO',
+        dueDate: current?.dueDate ?? getLocalTodayYmd(),
       });
     }
-  }, [open, task, reset]);
+  }, [open, taskId, reset]);
 
   const pending =
     isSubmitting || createMutation.isPending || updateMutation.isPending;
