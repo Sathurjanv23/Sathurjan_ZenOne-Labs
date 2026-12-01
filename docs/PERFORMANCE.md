@@ -1,0 +1,32 @@
+# Performance Verification Report
+
+## 1. Environment & Methodology
+- **Stack:** Docker Compose local production containers (`postgres:16-alpine`, `zenone-labs-api`, `zenone-labs-web`) on Windows host.
+- **Dataset:** 1,000 synthetic tasks owned by an isolated benchmark user (cleaned up immediately after measurement).
+- **Database Pool:** TypeORM `pg` pool (`max: 10`, `connectionTimeoutMillis: 5000`, `idleTimeoutMillis: 30000`).
+
+## 2. PostgreSQL Query Plans (`EXPLAIN ANALYZE`, 1,000 tasks)
+- **Paginated task list (`ORDER BY due_date ASC, id ASC LIMIT 10`):**
+  - Plan: `Index Scan using idx_tasks_owner_due_id on tasks`
+  - Execution Time: `0.143 ms`
+- **Filtered status count (`owner_id = $1 AND status = 'TODO'`):**
+  - Execution Time: `0.251 ms`
+- **Indexes present on `tasks`:** `idx_tasks_owner_due_id` and `idx_tasks_owner_created_id`.
+
+## 3. Measured HTTP API Latency (Live Docker API)
+| Endpoint | Requests | Concurrency | Errors | p50 (ms) | p95 (ms) |
+|---|---|---|---|---|---|
+| `GET /health/ready` | 50 | 5 | 0 | 5.92 | 41.36 |
+| `GET /tasks?page=1&limit=10` | 50 | 5 | 0 | 22.05 | 54.11 |
+| `GET /tasks?status=TODO&overdue=true&today=2026-12-10` | 50 | 5 | 0 | 14.86 | 26.77 |
+| `GET /tasks?search=Bench` | 50 | 5 | 0 | 13.45 | 26.80 |
+| `GET /tasks/stats?today=2026-12-10` | 50 | 5 | 0 | 10.17 | 15.31 |
+| `POST /tasks` | 20 | 1 | 0 | 15.38 | 24.83 |
+| `PUT /tasks/:id` | 20 | 1 | 0 | 15.39 | 29.02 |
+| `GET /admin/stats` | 50 | 5 | 0 | 10.73 | 31.91 |
+
+## 4. Next.js Production Build Bundle Sizes (`next build`, Next.js 15.5.29)
+- **Shared First Load JS:** `103 kB`
+- **Route First Load JS:**
+  - `/` (`119 kB`), `/_not-found` (`103 kB`), `/admin` (`122 kB`), `/login` (`158 kB`), `/register` (`158 kB`), `/tasks` (`162 kB`), `/dashboard` (`163 kB`).
+- Visual/Lighthouse performance verification will be repeated after the Phase 05.2 UI redesign.

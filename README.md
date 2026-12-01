@@ -2,7 +2,7 @@
 
 Personal task manager built as a modular monolith with an independent Next.js frontend and NestJS REST API backed by PostgreSQL.
 
-> **Status:** Phase 04 complete (authentication, personal task CRUD, dashboard statistics, server-side search & filtering, due-date indicators, Admin RBAC & provisioning CLI, Docker Compose, and full unit/integration/E2E test coverage).
+> **Status:** Phase 05.1 release hardening complete (authentication & RBAC hardened, dependency advisories remediated/documented, API & PostgreSQL performance verified, accessibility & E2E stability verified).
 
 ## Live Links
 
@@ -37,6 +37,9 @@ compose.yaml  Local PostgreSQL + API + Web stack
 - [Test Plan](docs/TEST-PLAN.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Release Checklist](docs/RELEASE-CHECKLIST.md)
+- [Security Audit](docs/SECURITY.md)
+- [Requirements Traceability](docs/REQUIREMENTS-TRACEABILITY.md)
+- [Performance Report](docs/PERFORMANCE.md)
 
 ## Local Development
 
