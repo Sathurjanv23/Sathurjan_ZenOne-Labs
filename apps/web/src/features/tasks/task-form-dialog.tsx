@@ -38,7 +38,6 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -49,23 +48,6 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
       dueDate: task?.dueDate ?? getLocalTodayYmd(),
     },
   });
-
-  const taskId = task?.id ?? null;
-  const taskRef = React.useRef(task);
-  taskRef.current = task;
-
-  React.useEffect(() => {
-    if (open) {
-      const current = taskRef.current;
-      setServerError(null);
-      reset({
-        title: current?.title ?? '',
-        description: current?.description ?? '',
-        status: current?.status ?? 'TODO',
-        dueDate: current?.dueDate ?? getLocalTodayYmd(),
-      });
-    }
-  }, [open, taskId, reset]);
 
   const pending =
     isSubmitting || createMutation.isPending || updateMutation.isPending;

@@ -19,7 +19,14 @@ test.describe('TaskFlow End-to-End', () => {
     await page.getByLabel(/^email$/i).fill(email);
     await page.getByLabel(/^password$/i).fill(password);
     await page.getByLabel(/confirm password/i).fill(password);
+
+    const registerResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/auth/register' &&
+        res.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: /create account/i }).click();
+    expect((await registerResPromise).status()).toBe(201);
 
     await expect(page).toHaveURL(/\/login\?registered=1/);
     await expect(
@@ -32,7 +39,14 @@ test.describe('TaskFlow End-to-End', () => {
 
     await page.getByLabel(/^email$/i).fill(email);
     await page.getByLabel(/^password$/i).fill(password);
+
+    const loginResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/auth/login' &&
+        res.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: /^sign in$/i }).click();
+    expect((await loginResPromise).status()).toBe(200);
 
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
@@ -58,20 +72,25 @@ test.describe('TaskFlow End-to-End', () => {
     await createDialog.getByLabel(/title/i).fill('E2E Task Alpha');
     await createDialog.getByLabel(/description/i).fill('Initial E2E description');
     await createDialog.getByLabel(/due date/i).fill('2026-12-15');
+
+    const createResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/tasks' &&
+        res.request().method() === 'POST',
+    );
     await createDialog.getByRole('button', { name: /create task/i }).click();
+    expect((await createResPromise).status()).toBe(201);
 
     await expect(createDialog).toBeHidden();
-    await expect(page.getByText('E2E Task Alpha').first()).toBeVisible();
+    const alphaRow = page.locator('tbody tr', { hasText: 'E2E Task Alpha' });
+    await expect(alphaRow).toBeVisible();
 
     if (SCREENSHOT_DIR) {
       await page.screenshot({ path: `${SCREENSHOT_DIR}/tasks-desktop.png` });
     }
 
     // Edit title, description, due date
-    await page
-      .getByRole('button', { name: /edit e2e task alpha/i })
-      .first()
-      .click();
+    await alphaRow.getByRole('button', { name: /edit e2e task alpha/i }).click();
     const editDialog = page.getByRole('dialog');
     const titleInput = editDialog.getByLabel(/title/i);
     await expect(titleInput).toHaveValue('E2E Task Alpha');
@@ -79,53 +98,86 @@ test.describe('TaskFlow End-to-End', () => {
     await expect(titleInput).toHaveValue('E2E Task Updated');
     await editDialog.getByLabel(/description/i).fill('Updated E2E description');
     await editDialog.getByLabel(/due date/i).fill('2026-12-20');
+
+    const updateResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'PUT',
+    );
     await editDialog.getByRole('button', { name: /save changes/i }).click();
+    expect((await updateResPromise).status()).toBe(200);
 
     await expect(editDialog).toBeHidden();
-    await expect(page.getByText('E2E Task Updated').first()).toBeVisible();
-    await expect(page.getByText('2026-12-20').first()).toBeVisible();
+    const updatedRow = page.locator('tbody tr', { hasText: 'E2E Task Updated' });
+    await expect(updatedRow).toBeVisible();
+    await expect(updatedRow).toContainText('2026-12-20');
 
     // Change status to In Progress, then Completed
-    const statusSelect = page
-      .getByLabel(/change status for e2e task updated/i)
-      .first();
+    const statusSelect = updatedRow.getByLabel(
+      /change status for e2e task updated/i,
+    );
+    const statusProgressPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'PUT',
+    );
     await statusSelect.selectOption('IN_PROGRESS');
+    expect((await statusProgressPromise).status()).toBe(200);
     await expect(statusSelect).toHaveValue('IN_PROGRESS');
 
+    const statusCompletePromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'PUT',
+    );
     await statusSelect.selectOption('COMPLETED');
+    expect((await statusCompletePromise).status()).toBe(200);
     await expect(statusSelect).toHaveValue('COMPLETED');
 
     // Refresh and verify persistence
     await page.reload();
-    await expect(page.getByText('E2E Task Updated').first()).toBeVisible();
+    const persistedRow = page.locator('tbody tr', { hasText: 'E2E Task Updated' });
+    await expect(persistedRow).toBeVisible();
     await expect(
-      page.getByLabel(/change status for e2e task updated/i).first(),
+      persistedRow.getByLabel(/change status for e2e task updated/i),
     ).toHaveValue('COMPLETED');
 
     // Cancel deletion attempt
-    await page
+    await persistedRow
       .getByRole('button', { name: /delete e2e task updated/i })
-      .first()
       .click();
     const alertDialog = page.getByRole('alertdialog');
     await expect(alertDialog).toBeVisible();
     await alertDialog.getByRole('button', { name: /cancel/i }).click();
     await expect(alertDialog).toBeHidden();
-    await expect(page.getByText('E2E Task Updated').first()).toBeVisible();
+    await expect(persistedRow).toBeVisible();
 
     // Confirm deletion
-    await page
+    await persistedRow
       .getByRole('button', { name: /delete e2e task updated/i })
-      .first()
       .click();
+    const deleteResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'DELETE',
+    );
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: /delete task/i })
       .click();
-    await expect(page.getByText('E2E Task Updated')).toHaveCount(0);
+    expect((await deleteResPromise).status()).toBe(204);
+    await expect(
+      page.locator('tbody tr', { hasText: 'E2E Task Updated' }),
+    ).toHaveCount(0);
 
     // Log out and verify protected routes redirect to /login
+    const logoutResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/auth/logout' &&
+        res.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: /sign out/i }).first().click();
+    expect((await logoutResPromise).status()).toBe(204);
     await expect(page).toHaveURL(/\/login/);
 
     await page.goto('/tasks');
@@ -158,8 +210,20 @@ test.describe('TaskFlow End-to-End', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/title/i).fill('User A Private Secret');
     await dialog.getByLabel(/due date/i).fill('2026-12-18');
+
+    const createAResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/tasks' &&
+        res.request().method() === 'POST',
+    );
     await dialog.getByRole('button', { name: /create task/i }).click();
-    await expect(page.getByText('User A Private Secret').first()).toBeVisible();
+    expect((await createAResPromise).status()).toBe(201);
+
+    await expect(dialog).toBeHidden();
+    const secretRow = page.locator('tbody tr', {
+      hasText: 'User A Private Secret',
+    });
+    await expect(secretRow).toBeVisible();
 
     const listRes = await page.evaluate(async () => {
       const res = await fetch('/api/tasks', { credentials: 'include' });
