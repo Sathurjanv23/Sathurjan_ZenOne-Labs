@@ -16,6 +16,7 @@ import { useTasksList } from '@/hooks/use-tasks';
 export default function DashboardPage() {
   const { user } = useSession();
   const [createOpen, setCreateOpen] = React.useState(false);
+  const handleCloseCreate = React.useCallback(() => setCreateOpen(false), []);
 
   const recentQuery = useTasksList({
     page: 1,
@@ -104,7 +105,9 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      <TaskFormDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      {createOpen && (
+        <TaskFormDialog open={createOpen} onClose={handleCloseCreate} />
+      )}
     </div>
   );
 }

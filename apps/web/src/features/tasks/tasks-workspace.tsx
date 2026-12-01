@@ -381,11 +381,14 @@ export function TasksWorkspace() {
       )}
 
       {/* Create / Edit modal */}
-      <TaskFormDialog
-        open={formOpen}
-        onClose={handleCloseForm}
-        task={editingTask}
-      />
+      {formOpen && (
+        <TaskFormDialog
+          key={editingTask?.id ?? 'new'}
+          open={formOpen}
+          onClose={handleCloseForm}
+          task={editingTask}
+        />
+      )}
 
       {/* Delete confirmation */}
       <AlertDialog
