@@ -2,7 +2,7 @@
 
 Personal task manager built as a modular monolith with an independent Next.js frontend and NestJS REST API backed by PostgreSQL.
 
-> **Status:** Foundation phase complete (project setup, database migrations, Docker & CI baseline). Authentication and task management features are not implemented yet.
+> **Status:** Phase 04 complete (authentication, personal task CRUD, dashboard statistics, server-side search & filtering, due-date indicators, Admin RBAC & provisioning CLI, Docker Compose, and full unit/integration/E2E test coverage).
 
 ## Live Links
 

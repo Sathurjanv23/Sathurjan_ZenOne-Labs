@@ -7,6 +7,14 @@ import { renderWithProviders } from '@/test/test-utils';
 import { TaskItem } from '@/types/api';
 import { TasksWorkspace } from './tasks-workspace';
 
+const mockReplace = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: mockReplace }),
+  usePathname: () => '/tasks',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const sampleTask: TaskItem = {
   id: '11111111-1111-4111-8111-111111111111',
   title: 'Prepare sprint demo',
@@ -151,5 +159,61 @@ describe('TasksWorkspace', () => {
     ).toBeInTheDocument();
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(titleInput).toHaveValue('My preserved task');
+  });
+
+  it('filters by search and status, shows due-date indicators, and clears filters', async () => {
+    const user = userEvent.setup();
+    const listSpy = vi.spyOn(tasksApi, 'listTasks').mockResolvedValue({
+      items: [
+        {
+          ...sampleTask,
+          dueDate: '2020-01-01',
+          status: 'TODO',
+        },
+      ],
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+    });
+
+    renderWithProviders(<TasksWorkspace />);
+    expect(
+      (await screen.findAllByText('Overdue')).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await user.selectOptions(
+      screen.getAllByLabelText(/^status$/i)[0],
+      'IN_PROGRESS',
+    );
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'IN_PROGRESS', page: 1 }),
+        expect.anything(),
+      );
+    });
+
+    await user.type(screen.getByLabelText(/^search$/i), 'sprint');
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'sprint',
+          status: 'IN_PROGRESS',
+        }),
+        expect.anything(),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /clear filters/i }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: undefined,
+          status: undefined,
+          page: 1,
+        }),
+        expect.anything(),
+      );
+    });
   });
 });
