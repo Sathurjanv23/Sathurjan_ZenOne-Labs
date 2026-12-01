@@ -14,7 +14,8 @@
     "test:int": "jest --config ./test/jest-int.json --runInBand",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:run:prod": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
-    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts"
+    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
+    "admin:provision": "ts-node -r tsconfig-paths/register src/database/provision-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.12",
