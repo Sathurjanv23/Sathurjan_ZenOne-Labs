@@ -104,3 +104,89 @@ jobs:
         env:
           BACKEND_URL: http://localhost:4000
         run: npm run build
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [api, web]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: taskflow
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: taskflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskflow -d taskflow_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install API dependencies & build
+        working-directory: apps/api
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run database migrations
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          DIRECT_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+        run: npm run migration:run
+
+      - name: Install Web dependencies, Playwright & build
+        working-directory: apps/web
+        env:
+          BACKEND_URL: http://localhost:4000
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+
+      - name: Start API and Web servers and run Playwright E2E
+        env:
+          NODE_ENV: test
+          PORT: 4000
+          DATABASE_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          DIRECT_URL: postgresql://taskflow:ci-test-password@localhost:5432/taskflow_test
+          APP_ORIGIN: http://localhost:3000
+          BACKEND_URL: http://localhost:4000
+        run: |
+          node apps/api/dist/main.js &
+          API_PID=$!
+          (cd apps/web && npm run start) &
+          WEB_PID=$!
+          trap "kill $API_PID $WEB_PID || true" EXIT
+          READY=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/health/ready >/dev/null && curl -fsS http://localhost:3000/ >/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Services did not become ready within 30s"
+            exit 1
+          fi
+          cd apps/web && npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
