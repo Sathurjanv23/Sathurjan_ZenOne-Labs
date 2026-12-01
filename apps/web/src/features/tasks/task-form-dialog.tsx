@@ -102,12 +102,16 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
     }
   };
 
+  const handleDialogClose = React.useCallback(() => {
+    if (!pending) {
+      onClose();
+    }
+  }, [pending, onClose]);
+
   return (
     <Dialog
       open={open}
-      onClose={() => {
-        if (!pending) onClose();
-      }}
+      onClose={handleDialogClose}
       title={isEditing ? 'Edit task' : 'New task'}
       description={
         isEditing
@@ -206,6 +210,7 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
             <Input
               id="task-due-date"
               type="date"
+              aria-label="Due date"
               hasError={Boolean(errors.dueDate)}
               aria-describedby={
                 errors.dueDate ? 'task-due-date-error' : undefined
