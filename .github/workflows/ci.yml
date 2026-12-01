@@ -108,6 +108,7 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [api, web]
 
     services:
@@ -168,12 +169,18 @@ jobs:
           (cd apps/web && npm run start) &
           WEB_PID=$!
           trap "kill $API_PID $WEB_PID || true" EXIT
+          READY=0
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:4000/health/ready >/dev/null && curl -fsS http://localhost:3000/ >/dev/null; then
+              READY=1
               break
             fi
             sleep 1
           done
+          if [ "$READY" -ne 1 ]; then
+            echo "Services did not become ready within 30s"
+            exit 1
+          fi
           cd apps/web && npm run test:e2e
 
       - name: Upload Playwright report on failure
