@@ -67,7 +67,7 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text)]">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
           Admin Overview
         </h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
@@ -94,14 +94,14 @@ export default function AdminPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-5">
               <p className="text-xs font-medium text-[var(--muted)]">
                 Total users
               </p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text)]">
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {statsQuery.data.totalUsers}
               </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
+              <p className="mt-1 text-xs tabular-nums text-[var(--muted)]">
                 {statsQuery.data.adminCount} admin · {statsQuery.data.userCount}{' '}
                 standard
               </p>
@@ -109,25 +109,25 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-5">
               <p className="text-xs font-medium text-[var(--muted)]">
                 Total tasks
               </p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text)]">
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {statsQuery.data.totalTasks}
               </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-5">
               <p className="text-xs font-medium text-[var(--muted)]">
                 Active tasks
               </p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text)]">
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {statsQuery.data.todoTasks + statsQuery.data.inProgressTasks}
               </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
+              <p className="mt-1 text-xs tabular-nums text-[var(--muted)]">
                 {statsQuery.data.todoTasks} to do ·{' '}
                 {statsQuery.data.inProgressTasks} in progress
               </p>
@@ -135,11 +135,11 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <CardContent className="p-4">
+            <CardContent className="p-5">
               <p className="text-xs font-medium text-[var(--muted)]">
                 Completed tasks
               </p>
-              <p className="mt-1 text-2xl font-semibold text-[var(--text)]">
+              <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--success)]">
                 {statsQuery.data.completedTasks}
               </p>
             </CardContent>

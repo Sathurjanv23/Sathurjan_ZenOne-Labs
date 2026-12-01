@@ -12,6 +12,7 @@ import {
   Shield,
   X,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useLogout } from '@/hooks/use-auth';
@@ -56,17 +57,19 @@ export function AppShell({ user, children }: AppShellProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] md:flex">
-      {/* Mobile header */}
-      <header className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-3 md:hidden">
+    <div className="min-h-screen bg-[var(--bg)] lg:flex">
+      {/* Mobile / Tablet header */}
+      <header className="flex h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 lg:hidden">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 font-semibold text-[var(--text)]"
+          className="flex items-center gap-2.5 font-semibold tracking-tight text-[var(--text)]"
         >
-          <CheckSquare
-            className="h-5 w-5 text-[var(--primary)]"
-            aria-hidden="true"
-          />
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
+            <CheckSquare
+              className="h-4 w-4 text-[var(--primary)]"
+              aria-hidden="true"
+            />
+          </span>
           <span>TaskFlow</span>
         </Link>
         <button
@@ -75,7 +78,7 @@ export function AppShell({ user, children }: AppShellProps) {
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav"
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] text-[var(--text)]"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--input-border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)]"
         >
           {mobileOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -85,12 +88,12 @@ export function AppShell({ user, children }: AppShellProps) {
         </button>
       </header>
 
-      {/* Mobile navigation drawer */}
+      {/* Mobile / Tablet navigation drawer */}
       {mobileOpen && (
         <nav
           id="mobile-nav"
           aria-label="Mobile navigation"
-          className="border-b border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-3 md:hidden"
+          className="border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-sm)] sm:px-6 lg:hidden"
         >
           <ul className="space-y-1">
             {navItems.map((item) => {
@@ -100,25 +103,31 @@ export function AppShell({ user, children }: AppShellProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`flex min-h-10 items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium ${
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-10 items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors ${
                       active
-                        ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                        ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
                         : 'text-[var(--muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                     {item.label}
                   </Link>
                 </li>
               );
             })}
           </ul>
-          <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
-            <p className="truncate text-xs text-[var(--muted)]">{user.email}</p>
+          <div className="mt-3 border-t border-[var(--border)] pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-xs font-medium text-[var(--muted)]">
+                {user.email}
+              </p>
+              {user.role === 'ADMIN' && <Badge variant="info">ADMIN</Badge>}
+            </div>
             <Button
               variant="outline"
               size="sm"
-              className="mt-2 w-full"
+              className="mt-2.5 w-full"
               onClick={handleLogout}
               isLoading={logoutMutation.isPending}
             >
@@ -130,20 +139,24 @@ export function AppShell({ user, children }: AppShellProps) {
       )}
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--surface)] p-5 md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--surface)] lg:flex">
         <div>
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 px-2 text-lg font-semibold text-[var(--text)]"
-          >
-            <CheckSquare
-              className="h-6 w-6 text-[var(--primary)]"
-              aria-hidden="true"
-            />
-            <span>TaskFlow</span>
-          </Link>
+          <div className="flex h-16 items-center border-b border-[var(--border)] px-5">
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--text)]"
+            >
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
+                <CheckSquare
+                  className="h-4 w-4 text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+              </span>
+              <span>TaskFlow</span>
+            </Link>
+          </div>
 
-          <nav aria-label="Primary navigation" className="mt-8">
+          <nav aria-label="Primary navigation" className="p-3.5">
             <ul className="space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
@@ -152,13 +165,14 @@ export function AppShell({ user, children }: AppShellProps) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className={`flex min-h-10 items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium ${
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-10 items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors ${
                         active
-                          ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                          ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
                           : 'text-[var(--muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
                       }`}
                     >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                       {item.label}
                     </Link>
                   </li>
@@ -168,13 +182,16 @@ export function AppShell({ user, children }: AppShellProps) {
           </nav>
         </div>
 
-        <div className="border-t border-[var(--border-subtle)] pt-4">
-          <p
-            className="truncate px-1 text-xs font-medium text-[var(--muted)]"
-            title={user.email}
-          >
-            {user.email}
-          </p>
+        <div className="border-t border-[var(--border)] p-4">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <p
+              className="truncate text-xs font-medium text-[var(--muted)]"
+              title={user.email}
+            >
+              {user.email}
+            </p>
+            {user.role === 'ADMIN' && <Badge variant="info">ADMIN</Badge>}
+          </div>
           <Button
             variant="outline"
             size="sm"
@@ -188,10 +205,23 @@ export function AppShell({ user, children }: AppShellProps) {
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-5xl">{children}</div>
-      </main>
+      {/* Main workspace column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="hidden h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-8 lg:flex">
+          <p className="text-sm font-medium text-[var(--muted)]">
+            Workspace
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-medium text-[var(--muted)]">
+              {user.email}
+            </span>
+          </div>
+        </header>
+
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1440px]">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

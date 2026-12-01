@@ -258,7 +258,7 @@ export function TasksWorkspace() {
       {/* Header & actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text)]">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-[28px]">
             My Tasks
           </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
@@ -272,7 +272,7 @@ export function TasksWorkspace() {
       </div>
 
       {/* Search, filter & sort controls */}
-      <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
+      <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)] sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <div className="sm:col-span-2">
             <label

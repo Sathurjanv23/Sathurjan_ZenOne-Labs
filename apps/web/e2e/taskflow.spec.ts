@@ -78,6 +78,9 @@ test.describe('TaskFlow End-to-End', () => {
         new URL(res.url()).pathname === '/api/tasks' &&
         res.request().method() === 'POST',
     );
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/create-dialog-desktop.png` });
+    }
     await createDialog.getByRole('button', { name: /create task/i }).click();
     expect((await createResPromise).status()).toBe(201);
 
@@ -302,6 +305,15 @@ test.describe('TaskFlow End-to-End', () => {
     if (SCREENSHOT_DIR) {
       await page.screenshot({ path: `${SCREENSHOT_DIR}/tasks-mobile-360.png` });
     }
+
+    // Verify 768px tablet layout has no horizontal overflow
+    await page.setViewportSize({ width: 768, height: 900 });
+    const tabletOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(tabletOverflow).toBe(false);
   });
 
   test('Scenario F: Dashboard stats, search/filter, due-date indicators, and RBAC denial', async ({
@@ -369,6 +381,9 @@ test.describe('TaskFlow End-to-End', () => {
     // Navigating directly to /admin shows Access Denied and /api/admin/stats returns 403
     await page.goto('/admin');
     await expect(page.getByText(/access denied/i)).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/admin-denied-desktop.png` });
+    }
     const adminApiStatus = await page.evaluate(async () => {
       const res = await fetch('/api/admin/stats', { credentials: 'include' });
       return res.status;

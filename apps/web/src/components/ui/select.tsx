@@ -11,10 +11,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <select
         ref={ref}
         aria-invalid={hasError || undefined}
-        className={`block w-full min-h-10 rounded-[var(--radius-md)] border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] ${
+        className={`block w-full min-h-10 rounded-[var(--radius-md)] border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-[var(--surface-muted)] ${
           hasError
             ? 'border-[var(--danger)]'
-            : 'border-[var(--border)]'
+            : 'border-[var(--input-border)] hover:border-[var(--text)]'
         } ${className}`}
         {...props}
       >

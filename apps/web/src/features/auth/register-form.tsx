@@ -7,7 +7,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckSquare, Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useRegister } from '@/hooks/use-auth';
 import { ApiRequestError } from '@/lib/api/client';
@@ -57,144 +56,162 @@ export function RegisterForm() {
   const pending = isSubmitting || registerMutation.isPending;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2.5">
-          <CheckSquare
-            className="h-6 w-6 text-[var(--primary)]"
-            aria-hidden="true"
-          />
-          <CardTitle>Create your TaskFlow account</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {serverError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger)]"
-          >
-            {serverError}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          <div>
-            <label
-              htmlFor="register-email"
-              className="mb-1.5 block text-sm font-medium text-[var(--text)]"
-            >
-              Email
-            </label>
-            <Input
-              id="register-email"
-              type="email"
-              autoComplete="email"
-              hasError={Boolean(errors.email)}
-              aria-describedby={
-                errors.email ? 'register-email-error' : undefined
-              }
-              {...register('email')}
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-7 shadow-[var(--shadow-md)] sm:p-9">
+      <div className="mb-6">
+        <div className="mb-4 inline-flex items-center gap-2">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
+            <CheckSquare
+              className="h-5 w-5 text-[var(--primary)]"
+              aria-hidden="true"
             />
-            {errors.email && (
-              <p
-                id="register-email-error"
-                className="mt-1 text-xs text-[var(--danger)]"
-              >
-                {errors.email.message}
-              </p>
-            )}
-          </div>
+          </span>
+          <span className="text-base font-semibold tracking-tight text-[var(--text)]">
+            TaskFlow
+          </span>
+        </div>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text)]">
+          Create your account
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--muted)]">
+          Start organizing your tasks and due dates securely.
+        </p>
+      </div>
 
-          <div>
-            <label
-              htmlFor="register-password"
-              className="mb-1.5 block text-sm font-medium text-[var(--text)]"
-            >
-              Password
-            </label>
-            <div className="relative">
-              <Input
-                id="register-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                hasError={Boolean(errors.password)}
-                aria-describedby="register-password-hint register-password-error"
-                className="pr-10"
-                {...register('password')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger)]"
+        >
+          {serverError}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <div>
+          <label
+            htmlFor="register-email"
+            className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+          >
+            Email
+          </label>
+          <Input
+            id="register-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            hasError={Boolean(errors.email)}
+            aria-describedby={
+              errors.email ? 'register-email-error' : undefined
+            }
+            {...register('email')}
+          />
+          {errors.email && (
             <p
-              id="register-password-hint"
-              className="mt-1 text-xs text-[var(--muted)]"
+              id="register-email-error"
+              className="mt-1 text-xs text-[var(--danger)]"
             >
-              Use 12–128 characters.
+              {errors.email.message}
             </p>
-            {errors.password && (
-              <p
-                id="register-password-error"
-                className="mt-1 text-xs text-[var(--danger)]"
-              >
-                {errors.password.message}
-              </p>
-            )}
-          </div>
+          )}
+        </div>
 
-          <div>
-            <label
-              htmlFor="register-confirm-password"
-              className="mb-1.5 block text-sm font-medium text-[var(--text)]"
-            >
-              Confirm password
-            </label>
+        <div>
+          <label
+            htmlFor="register-password"
+            className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+          >
+            Password
+          </label>
+          <div className="relative">
             <Input
-              id="register-confirm-password"
+              id="register-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              hasError={Boolean(errors.confirmPassword)}
-              aria-describedby={
-                errors.confirmPassword
-                  ? 'register-confirm-password-error'
-                  : undefined
-              }
-              {...register('confirmPassword')}
+              hasError={Boolean(errors.password)}
+              aria-describedby="register-password-hint register-password-error"
+              className="pr-10"
+              {...register('password')}
             />
-            {errors.confirmPassword && (
-              <p
-                id="register-confirm-password-error"
-                className="mt-1 text-xs text-[var(--danger)]"
-              >
-                {errors.confirmPassword.message}
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
+          <p
+            id="register-password-hint"
+            className="mt-1 text-xs text-[var(--muted)]"
+          >
+            Use 12–128 characters.
+          </p>
+          {errors.password && (
+            <p
+              id="register-password-error"
+              className="mt-1 text-xs text-[var(--danger)]"
+            >
+              {errors.password.message}
+            </p>
+          )}
+        </div>
 
-          <Button type="submit" className="w-full" isLoading={pending}>
+        <div>
+          <label
+            htmlFor="register-confirm-password"
+            className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+          >
+            Confirm password
+          </label>
+          <Input
+            id="register-confirm-password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            hasError={Boolean(errors.confirmPassword)}
+            aria-describedby={
+              errors.confirmPassword
+                ? 'register-confirm-password-error'
+                : undefined
+            }
+            {...register('confirmPassword')}
+          />
+          {errors.confirmPassword && (
+            <p
+              id="register-confirm-password-error"
+              className="mt-1 text-xs text-[var(--danger)]"
+            >
+              {errors.confirmPassword.message}
+            </p>
+          )}
+        </div>
+
+        <div className="pt-1">
+          <Button
+            type="submit"
+            size="lg"
+            shape="pill"
+            className="w-full"
+            isLoading={pending}
+          >
             Create account
           </Button>
-        </form>
+        </div>
+      </form>
 
-        <p className="mt-5 text-center text-sm text-[var(--muted)]">
-          Already have an account?{' '}
-          <Link
-            href="/login"
-            className="font-medium text-[var(--text)] underline underline-offset-4"
-          >
-            Sign in
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+      <p className="mt-6 text-center text-sm text-[var(--muted)]">
+        Already have an account?{' '}
+        <Link
+          href="/login"
+          className="font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] hover:underline underline-offset-4"
+        >
+          Sign in
+        </Link>
+      </p>
+    </div>
   );
 }

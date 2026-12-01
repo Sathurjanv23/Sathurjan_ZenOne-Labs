@@ -98,9 +98,9 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface)] shadow-[var(--shadow-md)]"
+        className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-md)]"
       >
-        <div className="flex items-start justify-between border-b border-[var(--border-subtle)] px-6 py-4">
+        <div className="flex items-start justify-between border-b border-[var(--border)] px-6 py-4">
           <div>
             <h2
               id={titleId}

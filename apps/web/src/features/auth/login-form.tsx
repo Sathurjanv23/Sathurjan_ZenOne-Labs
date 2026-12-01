@@ -7,7 +7,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckSquare, Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useLogin } from '@/hooks/use-auth';
 import { ApiRequestError } from '@/lib/api/client';
@@ -56,118 +55,136 @@ export function LoginForm() {
   const pending = isSubmitting || loginMutation.isPending;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2.5">
-          <CheckSquare
-            className="h-6 w-6 text-[var(--primary)]"
-            aria-hidden="true"
-          />
-          <CardTitle>Sign in to TaskFlow</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {registered && (
-          <div
-            role="status"
-            className="mb-4 rounded-[var(--radius-md)] border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-sm text-[var(--success)]"
-          >
-            Account created. Sign in with your email and password.
-          </div>
-        )}
-
-        {serverError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger)]"
-          >
-            {serverError}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          <div>
-            <label
-              htmlFor="login-email"
-              className="mb-1.5 block text-sm font-medium text-[var(--text)]"
-            >
-              Email
-            </label>
-            <Input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              hasError={Boolean(errors.email)}
-              aria-describedby={errors.email ? 'login-email-error' : undefined}
-              {...register('email')}
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-7 shadow-[var(--shadow-md)] sm:p-9">
+      <div className="mb-6">
+        <div className="mb-4 inline-flex items-center gap-2">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
+            <CheckSquare
+              className="h-5 w-5 text-[var(--primary)]"
+              aria-hidden="true"
             />
-            {errors.email && (
-              <p
-                id="login-email-error"
-                className="mt-1 text-xs text-[var(--danger)]"
-              >
-                {errors.email.message}
-              </p>
-            )}
-          </div>
+          </span>
+          <span className="text-base font-semibold tracking-tight text-[var(--text)]">
+            TaskFlow
+          </span>
+        </div>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text)]">
+          Sign in
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--muted)]">
+          Sign in to access your personal tasks and deadlines.
+        </p>
+      </div>
 
-          <div>
-            <label
-              htmlFor="login-password"
-              className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+      {registered && (
+        <div
+          role="status"
+          className="mb-4 rounded-[var(--radius-md)] border border-[var(--success-border)] bg-[var(--success-bg)] px-3.5 py-2.5 text-sm text-[var(--success)]"
+        >
+          Account created. Sign in with your email and password.
+        </div>
+      )}
+
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-[var(--radius-md)] border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger)]"
+        >
+          {serverError}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <div>
+          <label
+            htmlFor="login-email"
+            className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+          >
+            Email
+          </label>
+          <Input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            hasError={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'login-email-error' : undefined}
+            {...register('email')}
+          />
+          {errors.email && (
+            <p
+              id="login-email-error"
+              className="mt-1 text-xs text-[var(--danger)]"
             >
-              Password
-            </label>
-            <div className="relative">
-              <Input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                hasError={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? 'login-password-error' : undefined
-                }
-                className="pr-10"
-                {...register('password')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-            {errors.password && (
-              <p
-                id="login-password-error"
-                className="mt-1 text-xs text-[var(--danger)]"
-              >
-                {errors.password.message}
-              </p>
-            )}
-          </div>
+              {errors.email.message}
+            </p>
+          )}
+        </div>
 
-          <Button type="submit" className="w-full" isLoading={pending}>
+        <div>
+          <label
+            htmlFor="login-password"
+            className="mb-1.5 block text-sm font-medium text-[var(--text)]"
+          >
+            Password
+          </label>
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              hasError={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? 'login-password-error' : undefined
+              }
+              className="pr-10"
+              {...register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1.5 text-[var(--muted)] hover:text-[var(--text)]"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <p
+              id="login-password-error"
+              className="mt-1 text-xs text-[var(--danger)]"
+            >
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        <div className="pt-1">
+          <Button
+            type="submit"
+            size="lg"
+            shape="pill"
+            className="w-full"
+            isLoading={pending}
+          >
             Sign in
           </Button>
-        </form>
+        </div>
+      </form>
 
-        <p className="mt-5 text-center text-sm text-[var(--muted)]">
-          Don&apos;t have an account?{' '}
-          <Link
-            href="/register"
-            className="font-medium text-[var(--text)] underline underline-offset-4"
-          >
-            Create one
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+      <p className="mt-6 text-center text-sm text-[var(--muted)]">
+        Don&apos;t have an account?{' '}
+        <Link
+          href="/register"
+          className="font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] hover:underline underline-offset-4"
+        >
+          Create one
+        </Link>
+      </p>
+    </div>
   );
 }
