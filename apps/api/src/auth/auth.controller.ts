@@ -73,11 +73,21 @@ export class AuthController {
   @ApiResponse({ status: 429, description: 'Rate limit exceeded' })
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUserResponseDto> {
-    const { user, rawToken } = await this.authService.login(dto);
     const nodeEnv = this.configService.get<string>('NODE_ENV', 'development');
     const cookieConfig = getSessionCookieConfig(nodeEnv);
+    const cookies = req.cookies as Record<string, unknown> | undefined;
+    const previousToken =
+      typeof cookies?.[cookieConfig.name] === 'string'
+        ? (cookies[cookieConfig.name] as string)
+        : undefined;
+    if (previousToken) {
+      await this.authService.logout(previousToken);
+    }
+
+    const { user, rawToken } = await this.authService.login(dto);
     res.cookie(cookieConfig.name, rawToken, cookieConfig.options);
     return user;
   }
