@@ -30,7 +30,9 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      NODE_ENV: production
+      # Local HTTP Compose uses development cookie (taskflow_session without Secure);
+      # cloud HTTPS deployments set NODE_ENV=production (__Host-taskflow_session + Secure).
+      NODE_ENV: development
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-taskflow}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@postgres:5432/${POSTGRES_DB:-taskflow}
       DIRECT_URL: postgresql://${POSTGRES_USER:-taskflow}:${POSTGRES_PASSWORD:-change-me-local-dev-only}@postgres:5432/${POSTGRES_DB:-taskflow}
