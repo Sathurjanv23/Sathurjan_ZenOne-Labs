@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TaskEntity } from '../database/entities/task.entity';
@@ -9,7 +13,21 @@ import {
   PaginatedTasksResponseDto,
   TaskResponseDto,
 } from './dto/task-response.dto';
+import { TaskStatsResponseDto } from './dto/task-stats.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+
+export function escapeLikePattern(input: string): string {
+  return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export function addDaysToYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 @Injectable()
 export class TasksService {
@@ -31,18 +49,135 @@ export class TasksService {
     return this.toResponse(saved);
   }
 
+  async getStats(
+    ownerId: string,
+    todayInput?: string,
+  ): Promise<TaskStatsResponseDto> {
+    const today = todayInput ?? new Date().toISOString().slice(0, 10);
+    const upcomingEnd = addDaysToYmd(today, 7);
+
+    const raw = (await this.tasksRepository
+      .createQueryBuilder('task')
+      .select('COUNT(*)::int', 'total')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.status = :todoStatus)::int`,
+        'todo',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.status = :inProgressStatus)::int`,
+        'inProgress',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.status = :completedStatus)::int`,
+        'completed',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.due_date < :today AND task.status <> :completedStatus)::int`,
+        'overdue',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.due_date = :today AND task.status <> :completedStatus)::int`,
+        'dueToday',
+      )
+      .addSelect(
+        `COUNT(*) FILTER (WHERE task.due_date > :today AND task.due_date <= :upcomingEnd AND task.status <> :completedStatus)::int`,
+        'upcoming',
+      )
+      .where('task.ownerId = :ownerId', { ownerId })
+      .setParameters({
+        todoStatus: TaskStatus.TODO,
+        inProgressStatus: TaskStatus.IN_PROGRESS,
+        completedStatus: TaskStatus.COMPLETED,
+        today,
+        upcomingEnd,
+      })
+      .getRawOne()) as
+      | {
+          total: number | string;
+          todo: number | string;
+          inProgress: number | string;
+          completed: number | string;
+          overdue: number | string;
+          dueToday: number | string;
+          upcoming: number | string;
+        }
+      | undefined;
+
+    const total = Number(raw?.total ?? 0);
+    const todo = Number(raw?.todo ?? 0);
+    const inProgress = Number(raw?.inProgress ?? 0);
+    const completed = Number(raw?.completed ?? 0);
+    const overdue = Number(raw?.overdue ?? 0);
+    const dueToday = Number(raw?.dueToday ?? 0);
+    const upcoming = Number(raw?.upcoming ?? 0);
+    const completionPercentage =
+      total === 0 ? 0 : Math.round((completed / total) * 100);
+
+    return {
+      total,
+      todo,
+      inProgress,
+      completed,
+      overdue,
+      dueToday,
+      upcoming,
+      completionPercentage,
+      today,
+    };
+  }
+
   async list(
     ownerId: string,
     query: ListTasksQueryDto,
   ): Promise<PaginatedTasksResponseDto> {
+    if (query.dueFrom && query.dueTo && query.dueFrom > query.dueTo) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        fieldErrors: {
+          dueTo: ['dueTo must be on or after dueFrom'],
+        },
+      });
+    }
+
     const sortColumn =
       query.sort === 'createdAt' ? 'task.createdAt' : 'task.dueDate';
     const orderDirection = query.order.toUpperCase() as 'ASC' | 'DESC';
     const skip = (query.page - 1) * query.limit;
 
-    const [rows, total] = await this.tasksRepository
+    const qb = this.tasksRepository
       .createQueryBuilder('task')
-      .where('task.ownerId = :ownerId', { ownerId })
+      .where('task.ownerId = :ownerId', { ownerId });
+
+    if (query.search && query.search.length > 0) {
+      const escaped = escapeLikePattern(query.search);
+      qb.andWhere(
+        `(task.title ILIKE :searchPattern ESCAPE '\\' OR task.description ILIKE :searchPattern ESCAPE '\\')`,
+        { searchPattern: `%${escaped}%` },
+      );
+    }
+
+    if (query.status) {
+      qb.andWhere('task.status = :status', { status: query.status });
+    }
+
+    if (query.dueFrom) {
+      qb.andWhere('task.due_date >= :dueFrom', { dueFrom: query.dueFrom });
+    }
+
+    if (query.dueTo) {
+      qb.andWhere('task.due_date <= :dueTo', { dueTo: query.dueTo });
+    }
+
+    if (query.overdue === true) {
+      const today = query.today ?? new Date().toISOString().slice(0, 10);
+      qb.andWhere('task.due_date < :today AND task.status <> :completedStatus', {
+        today,
+        completedStatus: TaskStatus.COMPLETED,
+      });
+    }
+
+    const [rows, total] = await qb
       .orderBy(sortColumn, orderDirection)
       .addOrderBy('task.id', 'ASC')
       .skip(skip)
