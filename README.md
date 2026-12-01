@@ -69,35 +69,53 @@ docker compose ps
 
 ### 3. Run Apps Locally (Without Docker for App Processes)
 
-Start PostgreSQL (e.g., `docker compose up -d postgres`), then:
+If the Docker `api` or `web` containers are already running on ports `4000` and `3000`, stop them first (keeping `postgres` running and preserving its volume):
 
-```bash
-# Backend
-cd apps/api
-npm ci
-npm run migration:run
-npm run start:dev
+```powershell
+docker compose stop api web
+docker compose up -d postgres
+```
 
-# Frontend (in another terminal)
-cd apps/web
-npm ci
-npm run dev
+Then run commands from the repository root (`C:\Users\User\Desktop\ZenOne-Labs`) using `npm --prefix` (or `cd` into the target app):
+
+```powershell
+# Backend (port 4000)
+npm --prefix apps/api ci
+npm --prefix apps/api run migration:run
+npm --prefix apps/api run start:dev
+
+# Frontend (port 3000, in another terminal)
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
+```
+
+### 4. Provision an Optional Admin Account (Development DB)
+
+Run `admin:provision` against `apps/api` (uses `apps/api/.env` targeting the `taskflow` development database, not `taskflow_test`):
+
+```powershell
+$env:ADMIN_EMAIL="admin@example.com"
+$env:ADMIN_PASSWORD="<12-to-128-char-secret>"
+npm --prefix apps/api run admin:provision
 ```
 
 ## Verification Commands
 
-```bash
-# API
-cd apps/api
-npm run lint
-npm run typecheck
-npm test
-npm run build
+```powershell
+# API (from repo root)
+npm --prefix apps/api run lint
+npm --prefix apps/api run typecheck
+npm --prefix apps/api test
+npm --prefix apps/api run build
 
-# Web
-cd apps/web
-npm run lint
-npm run typecheck
-npm test
-npm run build
+# API PostgreSQL Integration Tests (uses isolated taskflow_test DB)
+$env:DATABASE_URL="postgresql://taskflow:change-me-local-dev-only@127.0.0.1:5432/taskflow_test"
+npm --prefix apps/api run test:int
+
+# Web (from repo root)
+npm --prefix apps/web run lint
+npm --prefix apps/web run typecheck
+npm --prefix apps/web test
+npm --prefix apps/web run build
+npm --prefix apps/web run test:e2e
 ```
