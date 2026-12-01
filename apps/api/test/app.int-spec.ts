@@ -669,6 +669,56 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
       expect(usersRes.body.items).toHaveLength(1);
       expect(usersRes.body.items[0].email).toBe('normal-rbac@example.com');
       expect(usersRes.body.items[0].passwordHash).toBeUndefined();
+
+      // Admin cannot read another user's private tasks via /tasks or /tasks/:id
+      const createdByStandard = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', standardUser.cookie)
+        .send({
+          title: 'Private User Task',
+          description: 'Confidential personal notes',
+          dueDate: '2026-12-12',
+        })
+        .expect(201);
+
+      const adminOwnTasks = await request(app.getHttpServer())
+        .get('/tasks')
+        .set('Cookie', adminUser.cookie)
+        .expect(200);
+      expect(adminOwnTasks.body.items).toHaveLength(0);
+
+      await request(app.getHttpServer())
+        .get(`/tasks/${createdByStandard.body.id}`)
+        .set('Cookie', adminUser.cookie)
+        .expect(404);
+    });
+
+    it('rotates and revokes prior session token on re-login', async () => {
+      const first = await registerAndLogin('rotate@example.com');
+
+      const reloginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', first.cookie)
+        .send({
+          email: 'rotate@example.com',
+          password: 'valid-password-123',
+        })
+        .expect(200);
+
+      const newCookie = reloginRes.headers['set-cookie'][0].split(';')[0];
+      expect(newCookie).not.toBe(first.cookie);
+
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', first.cookie)
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', newCookie)
+        .expect(200);
     });
   });
 });
