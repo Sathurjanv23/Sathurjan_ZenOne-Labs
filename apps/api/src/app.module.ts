@@ -1,0 +1,47 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminModule } from './admin/admin.module';
+import { AuthModule } from './auth/auth.module';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { validateEnv } from './config/env.schema';
+import { SessionEntity } from './database/entities/session.entity';
+import { TaskEntity } from './database/entities/task.entity';
+import { UserEntity } from './database/entities/user.entity';
+import { HealthModule } from './health/health.module';
+import { TasksModule } from './tasks/tasks.module';
+import { UsersModule } from './users/users.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres',
+        url: config.getOrThrow<string>('DATABASE_URL'),
+        entities: [UserEntity, TaskEntity, SessionEntity],
+        synchronize: false,
+        migrationsRun: false,
+        extra: {
+          max: 10,
+          connectionTimeoutMillis: 5000,
+          idleTimeoutMillis: 30000,
+        },
+      }),
+    }),
+    HealthModule,
+    AuthModule,
+    UsersModule,
+    TasksModule,
+    AdminModule,
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestIdMiddleware).forRoutes('*');
+  }
+}

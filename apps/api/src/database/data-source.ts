@@ -1,0 +1,22 @@
+import { DataSource } from 'typeorm';
+import { SessionEntity } from './entities/session.entity';
+import { TaskEntity } from './entities/task.entity';
+import { UserEntity } from './entities/user.entity';
+import { InitialSchema1700000000000 } from './migrations/1700000000000-InitialSchema';
+
+const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error(
+    'DIRECT_URL or DATABASE_URL must be set to initialize TypeORM DataSource',
+  );
+}
+
+export default new DataSource({
+  type: 'postgres',
+  url: databaseUrl,
+  entities: [UserEntity, TaskEntity, SessionEntity],
+  migrations: [InitialSchema1700000000000],
+  synchronize: false,
+  logging: false,
+});
