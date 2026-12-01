@@ -6,6 +6,7 @@ import { queryKeys } from '@/lib/api/query-keys';
 import {
   createTask,
   deleteTask,
+  getTaskStats,
   listTasks,
   updateTask,
 } from '@/lib/api/tasks';
@@ -14,6 +15,7 @@ import {
   ListTasksParams,
   PaginatedTasks,
   TaskItem,
+  TaskStats,
   UpdateTaskPayload,
 } from '@/types/api';
 
@@ -24,15 +26,23 @@ export function useTasksList(params: ListTasksParams) {
   });
 }
 
+export function useTaskStats(today?: string) {
+  return useQuery<TaskStats, ApiRequestError>({
+    queryKey: queryKeys.tasks.stats(today),
+    queryFn: ({ signal }) => getTaskStats(today, signal),
+  });
+}
+
 export function useCreateTask() {
   const queryClient = useQueryClient();
 
   return useMutation<TaskItem, ApiRequestError, CreateTaskPayload>({
     mutationFn: (payload) => createTask(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.tasks.lists(),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
+      ]);
     },
   });
 }
@@ -49,6 +59,7 @@ export function useUpdateTask() {
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.tasks.detail(variables.id),
         }),
@@ -64,9 +75,10 @@ export function useDeleteTask() {
     mutationFn: (id) => deleteTask(id),
     onSuccess: async (_data, id) => {
       queryClient.removeQueries({ queryKey: queryKeys.tasks.detail(id) });
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.tasks.lists(),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
+      ]);
     },
   });
 }

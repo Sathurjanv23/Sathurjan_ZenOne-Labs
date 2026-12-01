@@ -9,6 +9,7 @@ import {
   ListTodo,
   LogOut,
   Menu,
+  Shield,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/tasks', label: 'My Tasks', icon: ListTodo },
 ];
@@ -31,6 +32,16 @@ export function AppShell({ user, children }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const logoutMutation = useLogout();
   const { showToast } = useToast();
+
+  const navItems = React.useMemo(() => {
+    if (user.role === 'ADMIN') {
+      return [
+        ...BASE_NAV_ITEMS,
+        { href: '/admin', label: 'Admin', icon: Shield },
+      ];
+    }
+    return BASE_NAV_ITEMS;
+  }, [user.role]);
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -82,7 +93,7 @@ export function AppShell({ user, children }: AppShellProps) {
           className="border-b border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-3 md:hidden"
         >
           <ul className="space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
               return (
@@ -134,7 +145,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
           <nav aria-label="Primary navigation" className="mt-8">
             <ul className="space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
                 return (
