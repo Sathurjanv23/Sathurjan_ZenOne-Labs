@@ -4,7 +4,7 @@ export type BadgeVariant = 'neutral' | 'info' | 'success' | 'danger' | 'warning'
 
 const BADGE_CLASSES: Record<BadgeVariant, string> = {
   neutral:
-    'bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border-subtle)]',
+    'bg-[var(--todo-soft)] text-[var(--todo)] border-[var(--border)]',
   info: 'bg-[var(--info-bg)] text-[var(--info)] border-[var(--info-border)]',
   success:
     'bg-[var(--success-bg)] text-[var(--success)] border-[var(--success-border)]',
