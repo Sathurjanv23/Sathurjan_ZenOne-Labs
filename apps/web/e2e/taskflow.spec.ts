@@ -303,4 +303,76 @@ test.describe('TaskFlow End-to-End', () => {
       await page.screenshot({ path: `${SCREENSHOT_DIR}/tasks-mobile-360.png` });
     }
   });
+
+  test('Scenario F: Dashboard stats, search/filter, due-date indicators, and RBAC denial', async ({
+    page,
+  }) => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const email = `phase4-${suffix}@example.com`;
+    const password = 'phase4-secure-password-123';
+
+    await page.goto('/register');
+    await page.getByLabel(/^email$/i).fill(email);
+    await page.getByLabel(/^password$/i).fill(password);
+    await page.getByLabel(/confirm password/i).fill(password);
+    await page.getByRole('button', { name: /create account/i }).click();
+    await expect(page).toHaveURL(/\/login\?registered=1/);
+
+    await page.getByLabel(/^email$/i).fill(email);
+    await page.getByLabel(/^password$/i).fill(password);
+    await page.getByRole('button', { name: /^sign in$/i }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // Standard user must not see Admin nav link and /admin shows Access Denied
+    await expect(page.getByRole('link', { name: /^admin$/i })).toHaveCount(0);
+
+    // Create an overdue task and a completed task
+    await page.getByRole('link', { name: /my tasks/i }).click();
+    await expect(page).toHaveURL(/\/tasks/);
+
+    await page.getByRole('button', { name: /new task/i }).first().click();
+    let dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/title/i).fill('Overdue Audit Report');
+    await dialog.getByLabel(/due date/i).fill('2020-01-15');
+    await dialog.getByRole('button', { name: /create task/i }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: /new task/i }).first().click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/title/i).fill('Completed Archive Task');
+    await dialog.getByLabel(/status/i).selectOption('COMPLETED');
+    await dialog.getByLabel(/due date/i).fill('2026-12-20');
+    await dialog.getByRole('button', { name: /create task/i }).click();
+    await expect(dialog).toBeHidden();
+
+    // Verify Overdue badge is visible
+    await expect(page.locator('tbody').getByText('Overdue', { exact: true })).toBeVisible();
+
+    // Filter by status COMPLETED and search
+    await page.locator('#tasks-status-filter').selectOption('COMPLETED');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody').getByText('Completed Archive Task')).toBeVisible();
+
+    await page.getByRole('button', { name: /clear filters/i }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+
+    await page.getByLabel(/^search$/i).fill('Audit');
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.locator('tbody').getByText('Overdue Audit Report')).toBeVisible();
+
+    // Dashboard reflects 50% completion and overdue count
+    await page.getByRole('link', { name: /dashboard/i }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByText('50%')).toBeVisible();
+    await expect(page.getByText('1 of 2 completed')).toBeVisible();
+
+    // Navigating directly to /admin shows Access Denied and /api/admin/stats returns 403
+    await page.goto('/admin');
+    await expect(page.getByText(/access denied/i)).toBeVisible();
+    const adminApiStatus = await page.evaluate(async () => {
+      const res = await fetch('/api/admin/stats', { credentials: 'include' });
+      return res.status;
+    });
+    expect(adminApiStatus).toBe(403);
+  });
 });

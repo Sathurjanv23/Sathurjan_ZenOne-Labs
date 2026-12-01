@@ -19,6 +19,7 @@ import { UserEntity } from './user.entity';
 )
 @Index('idx_tasks_owner_due_id', ['ownerId', 'dueDate', 'id'])
 @Index('idx_tasks_owner_status_due_id', ['ownerId', 'status', 'dueDate', 'id'])
+@Index('idx_tasks_owner_created_id', ['ownerId', 'createdAt', 'id'])
 export class TaskEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

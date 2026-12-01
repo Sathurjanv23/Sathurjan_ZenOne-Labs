@@ -494,4 +494,181 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
       expect(stillExistsForA.body.title).toBe('User A secret task');
     });
   });
+
+  describe('Dashboard Stats, Search & Filtering', () => {
+    it('computes accurate owner-scoped task statistics including overdue, dueToday, upcoming, and completionPercentage', async () => {
+      const userA = await registerAndLogin('stats-a@example.com');
+      const userB = await registerAndLogin('stats-b@example.com');
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userA.cookie)
+        .send({
+          title: 'Overdue Task',
+          status: 'TODO',
+          dueDate: '2026-11-28',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userA.cookie)
+        .send({
+          title: 'Due Today Task',
+          status: 'IN_PROGRESS',
+          dueDate: '2026-12-01',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userA.cookie)
+        .send({
+          title: 'Upcoming Task',
+          status: 'TODO',
+          dueDate: '2026-12-05',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userA.cookie)
+        .send({
+          title: 'Completed Past Task',
+          status: 'COMPLETED',
+          dueDate: '2026-11-20',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', userB.cookie)
+        .send({
+          title: 'User B Task',
+          status: 'TODO',
+          dueDate: '2026-11-25',
+        })
+        .expect(201);
+
+      const statsRes = await request(app.getHttpServer())
+        .get('/tasks/stats?today=2026-12-01')
+        .set('Cookie', userA.cookie)
+        .expect(200);
+
+      expect(statsRes.body).toEqual({
+        total: 4,
+        todo: 2,
+        inProgress: 1,
+        completed: 1,
+        overdue: 1,
+        dueToday: 1,
+        upcoming: 1,
+        completionPercentage: 25,
+        today: '2026-12-01',
+      });
+    });
+
+    it('filters tasks safely by search, wildcard escaping, status, dueFrom/dueTo, and overdue', async () => {
+      const { cookie } = await registerAndLogin('filter@example.com');
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: '100% Budget Review',
+          description: 'Q4 audit_check',
+          status: 'TODO',
+          dueDate: '2026-11-29',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Deploy API',
+          description: 'Zero downtime',
+          status: 'IN_PROGRESS',
+          dueDate: '2026-12-10',
+        })
+        .expect(201);
+
+      const percentSearch = await request(app.getHttpServer())
+        .get('/tasks?search=%25')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(percentSearch.body.items).toHaveLength(1);
+      expect(percentSearch.body.items[0].title).toBe('100% Budget Review');
+
+      const sqlLikeSearch = await request(app.getHttpServer())
+        .get('/tasks?search=1%27%20OR%20%271%27%3D%271')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(sqlLikeSearch.body.items).toHaveLength(0);
+
+      const statusRes = await request(app.getHttpServer())
+        .get('/tasks?status=IN_PROGRESS')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(statusRes.body.items).toHaveLength(1);
+      expect(statusRes.body.items[0].title).toBe('Deploy API');
+
+      const overdueRes = await request(app.getHttpServer())
+        .get('/tasks?overdue=true&today=2026-12-01')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(overdueRes.body.items).toHaveLength(1);
+      expect(overdueRes.body.items[0].title).toBe('100% Budget Review');
+
+      await request(app.getHttpServer())
+        .get('/tasks?dueFrom=2026-12-15&dueTo=2026-12-01')
+        .set('Cookie', cookie)
+        .expect(400);
+    });
+  });
+
+  describe('Admin RBAC Protection', () => {
+    it('enforces 401 unauthenticated, 403 USER, and 200 ADMIN with safe user projection', async () => {
+      await request(app.getHttpServer()).get('/admin/stats').expect(401);
+      await request(app.getHttpServer()).get('/admin/users').expect(401);
+
+      const standardUser = await registerAndLogin('normal-rbac@example.com');
+      await request(app.getHttpServer())
+        .get('/admin/stats')
+        .set('Cookie', standardUser.cookie)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get('/admin/users')
+        .set('Cookie', standardUser.cookie)
+        .expect(403);
+
+      const adminUser = await registerAndLogin('admin-rbac@example.com');
+      await dataSource.query(
+        `UPDATE users SET role = 'ADMIN' WHERE id = $1`,
+        [adminUser.userId],
+      );
+
+      const statsRes = await request(app.getHttpServer())
+        .get('/admin/stats')
+        .set('Cookie', adminUser.cookie)
+        .expect(200);
+      expect(statsRes.body.adminCount).toBe(1);
+      expect(statsRes.body.userCount).toBe(1);
+
+      const usersRes = await request(app.getHttpServer())
+        .get('/admin/users?search=normal-rbac')
+        .set('Cookie', adminUser.cookie)
+        .expect(200);
+      expect(usersRes.body.items).toHaveLength(1);
+      expect(usersRes.body.items[0].email).toBe('normal-rbac@example.com');
+      expect(usersRes.body.items[0].passwordHash).toBeUndefined();
+    });
+  });
 });

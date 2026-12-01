@@ -8,6 +8,8 @@ import { validateEnv } from './config/env.schema';
 import { SessionEntity } from './database/entities/session.entity';
 import { TaskEntity } from './database/entities/task.entity';
 import { UserEntity } from './database/entities/user.entity';
+import { InitialSchema1700000000000 } from './database/migrations/1700000000000-InitialSchema';
+import { AddTasksCreatedAtIndex1700000001000 } from './database/migrations/1700000001000-AddTasksCreatedAtIndex';
 import { HealthModule } from './health/health.module';
 import { TasksModule } from './tasks/tasks.module';
 import { UsersModule } from './users/users.module';
@@ -24,6 +26,10 @@ import { UsersModule } from './users/users.module';
         type: 'postgres',
         url: config.getOrThrow<string>('DATABASE_URL'),
         entities: [UserEntity, TaskEntity, SessionEntity],
+        migrations: [
+          InitialSchema1700000000000,
+          AddTasksCreatedAtIndex1700000001000,
+        ],
         synchronize: false,
         migrationsRun: false,
         extra: {

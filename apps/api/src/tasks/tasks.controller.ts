@@ -32,6 +32,10 @@ import {
   PaginatedTasksResponseDto,
   TaskResponseDto,
 } from './dto/task-response.dto';
+import {
+  TaskStatsQueryDto,
+  TaskStatsResponseDto,
+} from './dto/task-stats.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
 
@@ -44,15 +48,31 @@ export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List paginated tasks owned by current user' })
+  @ApiOperation({
+    summary: 'List paginated tasks owned by current user with search & filters',
+  })
   @ApiResponse({ status: 200, type: PaginatedTasksResponseDto })
-  @ApiResponse({ status: 400, description: 'Invalid pagination or sort query' })
+  @ApiResponse({ status: 400, description: 'Invalid filter or pagination query' })
   @ApiResponse({ status: 401, description: 'Unauthenticated' })
   async list(
     @CurrentUser() user: AuthUserResponseDto,
     @Query() query: ListTasksQueryDto,
   ): Promise<PaginatedTasksResponseDto> {
     return this.tasksService.list(user.id, query);
+  }
+
+  @Get('stats')
+  @ApiOperation({
+    summary: 'Get aggregate dashboard statistics for current user tasks',
+  })
+  @ApiResponse({ status: 200, type: TaskStatsResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid today date parameter' })
+  @ApiResponse({ status: 401, description: 'Unauthenticated' })
+  async stats(
+    @CurrentUser() user: AuthUserResponseDto,
+    @Query() query: TaskStatsQueryDto,
+  ): Promise<TaskStatsResponseDto> {
+    return this.tasksService.getStats(user.id, query.today);
   }
 
   @Post()
