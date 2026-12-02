@@ -4,7 +4,7 @@ Modular monolith, two independently deployable apps, one database. Keep auth and
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|HTTPS same origin /api| W[Next.js on Vercel]
+  B[Browser] -->|HTTPS same origin /api| W[Next.js on Netlify]
   W -->|HTTPS rewrite| A[NestJS on Render]
   A --> G[Session guard and origin validation]
   G --> S[Auth / Tasks / Admin services]

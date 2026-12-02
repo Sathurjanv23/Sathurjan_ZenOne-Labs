@@ -17,7 +17,7 @@ Test actual behavior, not implementation details or mock-only happy paths. Use a
 | T12 | Frontend component | Login/task form validation, API errors, status/filter interactions, loading/empty states, duplicate submit guard |
 | T13 | Playwright | Register → login → create → edit → status → filter → reload → delete → logout → protected route blocked |
 | T14 | Playwright | Separate browser contexts for two users; verify UI isolation; mobile 360/390px no overflow; keyboard navigation |
-| T15 | Deployment | Real Vercel/Render HTTPS proxy cookie roundtrip including first load, refresh and logout; private no-store; public API docs and health readiness |
+| T15 | Deployment | Real Netlify/Render HTTPS proxy cookie roundtrip including first load, refresh and logout; private no-store; public API docs and health readiness |
 | T16 | Docker/CI | Fresh clone, clean `docker compose up --build`, DB health, migration, app readiness, persistent data; lint/typecheck/test/build pass |
 | T17 | Security | Secret scan, dependency audit review, no raw session/password/log leaks, no broad CORS or insecure TLS overrides |
 | T18 | Performance | Seed 1,000 tasks in test user; warm GET list with 10 concurrent readers, p50/p95/status errors; target p95 <500ms, note environment, cold start separate |

@@ -11,7 +11,7 @@
 5. **Security & Testing (`2:30–3:00`):** Highlight account isolation, `/admin` RBAC (`403` for `USER`), and automated CI checks.
 
 ## 3. 5-Minute Architecture Explanation
-- **Topology:** `Browser -> Next.js App Router (Vercel) -> /api/* rewrite -> NestJS REST API (Render) -> Neon PostgreSQL`.
+- **Topology:** `Browser -> Next.js App Router (Netlify) -> /api/[...path] proxy -> NestJS REST API (Render) -> Neon PostgreSQL`.
 - **Why Same-Origin Rewrite:** Keeps auth cookies first-party on the frontend origin, avoids third-party cookie blocking, and keeps `DATABASE_URL` and backend URLs off the client bundle.
 - **Data & Auth:** Three core tables (`users`, `sessions`, `tasks`) managed via explicit TypeORM migrations (`synchronize: false`). Sessions are 32-byte random tokens stored as SHA-256 hashes with 24h TTL.
 - **Quality & Safety:** DTO validation (`whitelist: true`, `forbidNonWhitelisted: true`), `OriginGuard` CSRF checks, `AuthRateLimitGuard`, `Helmet`, `NoStoreInterceptor`, and composite PostgreSQL indexes (`idx_tasks_owner_due_id`, `idx_tasks_owner_created_id`).
@@ -63,7 +63,7 @@
 21. **How does `AllExceptionsFilter` prevent leaking internal details?**
     It maps known HTTP and Postgres errors (`23505` duplicate email -> `409`, payload limit -> `413`) to a structured JSON envelope with `requestId`, and sanitizes logs (`sanitizeString`) to redact passwords, tokens, and Postgres URLs.
 22. **Why is `app.set('trust proxy', 1)` enabled only in production?**
-    Behind Render/Vercel's single-hop reverse proxy, Express needs `trust proxy = 1` so `req.ip` reflects the real client IP for `AuthRateLimitGuard` rather than the proxy IP.
+    Behind Netlify/Render's reverse proxy, Express needs `trust proxy = 1` so `req.ip` reflects the real client IP for `AuthRateLimitGuard` rather than the proxy IP.
 23. **What are the limits of `AuthRateLimitGuard`?**
     It uses an in-memory `Map` bounded to `10,000` keys with TTL eviction; this is ideal for a single API instance but would require Redis if horizontally scaled across multiple replicas.
 24. **How does Docker Compose isolate local dev from test and production?**
@@ -74,9 +74,9 @@
     Both `apps/api/Dockerfile` and `apps/web/Dockerfile` build in a `builder` stage and copy only production artifacts (`dist` or `.next/standalone`) into a `node:24-alpine` `runner` stage executing as non-root `USER node`.
 27. **What does the GitHub Actions CI pipeline verify?**
     `API` (lint, typecheck, Jest unit, PostgreSQL integration, build, migration check), `Web` (lint, typecheck, Vitest, Next.js build), and `E2E` (Playwright against the built stack + PostgreSQL).
-28. **How do Render, Vercel, and Neon interact in production?**
-    Vercel serves the Next.js UI and proxies `/api/*` to the Render Docker API; Render validates `Origin === APP_ORIGIN` and queries Neon PostgreSQL over SSL.
+28. **How do Render, Netlify, and Neon interact in production?**
+    Netlify serves the Next.js UI via OpenNext and proxies `/api/*` through `app/api/[...path]/route.ts` to the Render Docker API; Render validates `Origin === APP_ORIGIN` and queries Neon PostgreSQL over SSL.
 29. **What happens during a Render free-tier cold start?**
     After 15 idle minutes, Render spins down the container; the first `/api/*` request wakes it, runs `migration:run:prod`, and serves `/health/ready` once PostgreSQL is reachable.
 30. **What are the main known limitations and next improvements?**
-    In-memory rate limiting is single-instance, `PUT /tasks/:id` uses last-write-wins without ETags, within-column Kanban order isn't persisted, and live cloud smoke tests await final Render/Vercel deployment.
+    In-memory rate limiting is single-instance, `PUT /tasks/:id` uses last-write-wins without ETags, within-column Kanban order isn't persisted, and live cloud smoke tests await final Render/Netlify deployment.

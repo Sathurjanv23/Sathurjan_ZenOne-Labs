@@ -2,7 +2,7 @@
 
 Personal task manager built as a modular monolith with an independent Next.js frontend and NestJS REST API backed by PostgreSQL.
 
-> **Status:** Phase 06 release readiness complete (SaaS landing page, Kanban board via `PUT /tasks/:id`, timezone-aligned due-date validation, security audit, Lighthouse verification, and Neon/Render/Vercel deployment configuration).
+> **Status:** Phase 06 release readiness complete (SaaS landing page, Kanban board via `PUT /tasks/:id`, timezone-aligned due-date validation, security audit, Lighthouse verification, and Neon/Render/Netlify deployment configuration).
 
 ## Live Links
 

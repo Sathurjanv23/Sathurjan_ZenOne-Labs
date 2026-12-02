@@ -16,7 +16,7 @@
 
 ## 3. API Security Controls
 - **CSRF Protection:** `OriginGuard` requires `Origin === APP_ORIGIN` on all state-changing routes (`/auth/*`, `/tasks/*`).
-- **Rate Limiting:** `AuthRateLimitGuard` throttles `POST /auth/register` and `POST /auth/login` by `path + ip + email` with `429` + `Retry-After`. Production configures `app.set('trust proxy', 1)` for single-hop reverse proxy (Render/Vercel). *Limitation:* in-memory rate-limit buckets are per-instance.
+- **Rate Limiting:** `AuthRateLimitGuard` throttles `POST /auth/register` and `POST /auth/login` by `path + ip + email` with `429` + `Retry-After`. Production configures `app.set('trust proxy', 1)` for single-hop reverse proxy (Render/Netlify). *Limitation:* in-memory rate-limit buckets are per-instance.
 - **Input Validation & Body Limits:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`), `100kb` JSON body limit (`AllExceptionsFilter` returns `413 PAYLOAD_TOO_LARGE`), Helmet security headers, `Cache-Control: no-store` on auth/task/admin endpoints, and `sanitizeString` log sanitization.
 - **SQL Injection & LIKE Escaping:** Parameterized TypeORM queries; `escapeLikePattern` escapes `\`, `%`, `_` with `ESCAPE '\'`.
 
