@@ -142,13 +142,21 @@ export default function DashboardPage() {
       {/* Statistics section */}
       {statsQuery.isPending ? (
         <div
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="space-y-4"
           aria-label="Loading dashboard statistics"
         >
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+            <Skeleton className="h-[88px] w-full" />
+          </div>
         </div>
       ) : statsQuery.isError ? (
         <ErrorState
