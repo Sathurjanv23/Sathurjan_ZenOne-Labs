@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CheckSquare,
+  Columns3,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -26,6 +27,7 @@ interface AppShellProps {
 const BASE_NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/tasks', label: 'My Tasks', icon: ListTodo },
+  { href: '/board', label: 'Kanban Board', icon: Columns3 },
 ];
 
 export function AppShell({ user, children }: AppShellProps) {

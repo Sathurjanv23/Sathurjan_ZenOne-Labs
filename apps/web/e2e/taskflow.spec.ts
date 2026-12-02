@@ -390,4 +390,210 @@ test.describe('TaskFlow End-to-End', () => {
     });
     expect(adminApiStatus).toBe(403);
   });
+
+  test('Scenario G: Landing page hero, anchors, Get Started CTA, and responsive mobile nav', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    await expect(
+      page.getByRole('heading', { name: /organize your work\./i }),
+    ).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/landing-desktop.png` });
+    }
+
+    const featuresLink = page
+      .getByRole('navigation', { name: /landing navigation/i })
+      .getByRole('link', { name: /features/i });
+    await featuresLink.click();
+    await expect(page.locator('#features')).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/landing-features.png` });
+    }
+
+    await page.getByRole('link', { name: /get started free/i }).first().click();
+    await expect(page).toHaveURL(/\/register/);
+
+    // Responsive 360px mobile navigation & no horizontal overflow
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/');
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByRole('button', { name: /open menu/i }).click();
+    await expect(
+      page.getByRole('navigation', { name: /mobile landing navigation/i }),
+    ).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/landing-mobile.png` });
+    }
+  });
+
+  test('Scenario H: Kanban Board drag-and-drop, status control, persistence, and sync', async ({
+    page,
+  }) => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const email = `kanban-${suffix}@example.com`;
+    const password = 'kanban-secure-password-123';
+
+    await page.goto('/register');
+    await page.getByLabel(/^email$/i).fill(email);
+    await page.getByLabel(/^password$/i).fill(password);
+    await page.getByLabel(/confirm password/i).fill(password);
+    await page.getByRole('button', { name: /create account/i }).click();
+    await expect(page).toHaveURL(/\/login\?registered=1/);
+
+    await page.getByLabel(/^email$/i).fill(email);
+    await page.getByLabel(/^password$/i).fill(password);
+    await page.getByRole('button', { name: /^sign in$/i }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    await page.getByRole('link', { name: /kanban board/i }).click();
+    await expect(page).toHaveURL(/\/board/);
+
+    await expect(page.getByTestId('kanban-count-TODO')).toHaveText('0');
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-empty-state.png` });
+    }
+
+    // Create task in To Do column
+    await page.getByRole('button', { name: /add task to to do/i }).click();
+    const createDialog = page.getByRole('dialog');
+    await createDialog.getByLabel(/title/i).fill('Kanban Board Task');
+    await createDialog
+      .getByLabel(/description/i)
+      .fill('Move across columns via DnD and select');
+    await createDialog.getByLabel(/due date/i).fill('2026-12-18');
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-create-task.png` });
+    }
+
+    const createResPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname === '/api/tasks' &&
+        res.request().method() === 'POST',
+    );
+    await createDialog.getByRole('button', { name: /create task/i }).click();
+    expect((await createResPromise).status()).toBe(201);
+    await expect(createDialog).toBeHidden();
+
+    const todoCol = page.getByTestId('kanban-column-TODO');
+    const inProgressCol = page.getByTestId('kanban-column-IN_PROGRESS');
+    const completedCol = page.getByTestId('kanban-column-COMPLETED');
+
+    await expect(todoCol.getByText('Kanban Board Task')).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-desktop.png` });
+    }
+
+    // Pointer-based drag-and-drop To Do -> In Progress
+    const dragHandle = todoCol.getByRole('button', {
+      name: /drag kanban board task/i,
+    });
+    const srcBox = await dragHandle.boundingBox();
+    const dstBox = await inProgressCol.boundingBox();
+    expect(srcBox).not.toBeNull();
+    expect(dstBox).not.toBeNull();
+
+    const movePutPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'PUT',
+    );
+    await page.mouse.move(
+      srcBox!.x + srcBox!.width / 2,
+      srcBox!.y + srcBox!.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      srcBox!.x + srcBox!.width / 2 + 12,
+      srcBox!.y + srcBox!.height / 2,
+      { steps: 3 },
+    );
+    await page.mouse.move(
+      dstBox!.x + dstBox!.width / 2,
+      dstBox!.y + dstBox!.height / 2,
+      { steps: 10 },
+    );
+    await page.mouse.up();
+    expect((await movePutPromise).status()).toBe(200);
+
+    await expect(inProgressCol.getByText('Kanban Board Task')).toBeVisible();
+    await expect(page.getByTestId('kanban-count-IN_PROGRESS')).toHaveText('1');
+
+    // Accessible status select In Progress -> Completed
+    const completePutPromise = page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.startsWith('/api/tasks/') &&
+        res.request().method() === 'PUT',
+    );
+    await inProgressCol
+      .getByLabel(/change status for kanban board task/i)
+      .selectOption('COMPLETED');
+    expect((await completePutPromise).status()).toBe(200);
+
+    await expect(completedCol.getByText('Kanban Board Task')).toBeVisible();
+    await expect(page.getByTestId('kanban-count-COMPLETED')).toHaveText('1');
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-status-movement.png` });
+    }
+
+    // Reload and verify persisted in Completed
+    await page.reload();
+    await expect(completedCol.getByText('Kanban Board Task')).toBeVisible();
+
+    // Tablet & Mobile responsive checks
+    await page.setViewportSize({ width: 768, height: 900 });
+    const tabletOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(tabletOverflow).toBe(false);
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-tablet.png` });
+    }
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.getByRole('tab', { name: /completed/i }).click();
+    await expect(completedCol.getByText('Kanban Board Task')).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/kanban-mobile.png` });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // Verify sync in /tasks and /dashboard
+    await page.goto('/tasks');
+    await expect(page.locator('tbody tr', { hasText: 'Kanban Board Task' })).toBeVisible();
+    await page.goto('/dashboard');
+    await expect(page.getByText('100%')).toBeVisible();
+    await expect(page.getByText('1 of 1 completed')).toBeVisible();
+
+    // Return to /board, edit and delete task
+    await page.goto('/board');
+    await completedCol
+      .getByRole('button', { name: /edit kanban board task/i })
+      .click();
+    const editDialog = page.getByRole('dialog');
+    await editDialog.getByLabel(/title/i).fill('Kanban Board Task Edited');
+    await editDialog.getByRole('button', { name: /save changes/i }).click();
+    await expect(editDialog).toBeHidden();
+    await expect(
+      completedCol.getByText('Kanban Board Task Edited'),
+    ).toBeVisible();
+
+    await completedCol
+      .getByRole('button', { name: /delete kanban board task edited/i })
+      .click();
+    const alertDialog = page.getByRole('alertdialog');
+    await alertDialog.getByRole('button', { name: /delete task/i }).click();
+    await expect(alertDialog).toBeHidden();
+    await expect(page.getByTestId('kanban-count-COMPLETED')).toHaveText('0');
+  });
 });
