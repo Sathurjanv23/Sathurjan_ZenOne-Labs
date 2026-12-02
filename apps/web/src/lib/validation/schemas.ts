@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { getLocalTodayYmd } from '@/lib/date-utils';
+
+export const DUE_DATE_MIN_ERROR = 'Due date must be today or a future date.';
 
 export function isValidCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -76,5 +79,29 @@ export const taskFormSchema = z.object({
     .string()
     .refine(isValidCalendarDate, 'Enter a valid calendar date (YYYY-MM-DD)'),
 });
+
+export function createTaskFormSchema(options?: {
+  initialDueDate?: string | null;
+  getToday?: () => string;
+}) {
+  const initialDueDate = options?.initialDueDate ?? null;
+  const getToday = options?.getToday ?? getLocalTodayYmd;
+
+  return taskFormSchema.superRefine((data, ctx) => {
+    if (!isValidCalendarDate(data.dueDate)) {
+      return;
+    }
+    if (initialDueDate && data.dueDate === initialDueDate) {
+      return;
+    }
+    if (data.dueDate < getToday()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dueDate'],
+        message: DUE_DATE_MIN_ERROR,
+      });
+    }
+  });
+}
 
 export type TaskFormValues = z.infer<typeof taskFormSchema>;

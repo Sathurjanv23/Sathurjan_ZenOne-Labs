@@ -36,7 +36,22 @@ export class TasksService {
     private readonly tasksRepository: Repository<TaskEntity>,
   ) {}
 
+  private getServerTodayYmd(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
   async create(ownerId: string, dto: CreateTaskDto): Promise<TaskResponseDto> {
+    const today = this.getServerTodayYmd();
+    if (dto.dueDate < today) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        fieldErrors: {
+          dueDate: ['Due date must be today or a future date.'],
+        },
+      });
+    }
+
     const task = this.tasksRepository.create({
       ownerId,
       title: dto.title,
@@ -215,6 +230,18 @@ export class TasksService {
     taskId: string,
     dto: UpdateTaskDto,
   ): Promise<TaskResponseDto> {
+    const existing = await this.findOne(ownerId, taskId);
+    const today = this.getServerTodayYmd();
+    if (dto.dueDate !== existing.dueDate && dto.dueDate < today) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        fieldErrors: {
+          dueDate: ['Due date must be today or a future date.'],
+        },
+      });
+    }
+
     const result = await this.tasksRepository
       .createQueryBuilder()
       .update(TaskEntity)

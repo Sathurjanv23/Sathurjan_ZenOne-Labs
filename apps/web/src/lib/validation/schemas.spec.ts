@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DUE_DATE_MIN_ERROR,
+  createTaskFormSchema,
   isValidCalendarDate,
   registerSchema,
   taskFormSchema,
@@ -40,5 +42,67 @@ describe('validation schemas', () => {
       dueDate: '2026-02-29',
     });
     expect(invalidDate.success).toBe(false);
+  });
+
+  it('enforces today-or-future due dates on creation and allows unchanged overdue dates on edit', () => {
+    const createSchema = createTaskFormSchema({
+      getToday: () => '2026-12-31',
+    });
+
+    const yesterday = createSchema.safeParse({
+      title: 'Yesterday',
+      description: '',
+      status: 'TODO',
+      dueDate: '2026-12-30',
+    });
+    expect(yesterday.success).toBe(false);
+    if (!yesterday.success) {
+      expect(yesterday.error.issues[0].message).toBe(DUE_DATE_MIN_ERROR);
+    }
+
+    expect(
+      createSchema.safeParse({
+        title: 'Today year end',
+        description: '',
+        status: 'TODO',
+        dueDate: '2026-12-31',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createSchema.safeParse({
+        title: 'Tomorrow new year',
+        description: '',
+        status: 'TODO',
+        dueDate: '2027-01-01',
+      }).success,
+    ).toBe(true);
+
+    const editOverdueSchema = createTaskFormSchema({
+      initialDueDate: '2026-11-15',
+      getToday: () => '2026-12-31',
+    });
+
+    expect(
+      editOverdueSchema.safeParse({
+        title: 'Unchanged overdue date',
+        description: '',
+        status: 'COMPLETED',
+        dueDate: '2026-11-15',
+      }).success,
+    ).toBe(true);
+
+    const changedToOtherPast = editOverdueSchema.safeParse({
+      title: 'Changed past date',
+      description: '',
+      status: 'TODO',
+      dueDate: '2026-11-20',
+    });
+    expect(changedToOtherPast.success).toBe(false);
+    if (!changedToOtherPast.success) {
+      expect(changedToOtherPast.error.issues[0].message).toBe(
+        DUE_DATE_MIN_ERROR,
+      );
+    }
   });
 });

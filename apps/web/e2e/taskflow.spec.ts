@@ -2,6 +2,20 @@ import { expect, test } from '@playwright/test';
 
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR;
 
+function localTodayYmd(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
 test.describe('TaskFlow End-to-End', () => {
   test('Scenario A & B: Authentication, session persistence, and full task lifecycle', async ({
     page,
@@ -338,14 +352,29 @@ test.describe('TaskFlow End-to-End', () => {
     // Standard user must not see Admin nav link and /admin shows Access Denied
     await expect(page.getByRole('link', { name: /^admin$/i })).toHaveCount(0);
 
-    // Create an overdue task and a completed task
+    const today = localTodayYmd();
+    const yesterday = addDaysYmd(today, -1);
+    const futureDate = addDaysYmd(today, 5);
+
+    // Verify past due dates are disabled via min and rejected on submission
     await page.getByRole('link', { name: /my tasks/i }).click();
     await expect(page).toHaveURL(/\/tasks/);
 
     await page.getByRole('button', { name: /new task/i }).first().click();
     let dialog = page.getByRole('dialog');
-    await dialog.getByLabel(/title/i).fill('Overdue Audit Report');
-    await dialog.getByLabel(/due date/i).fill('2020-01-15');
+    const dueDateInput = dialog.getByLabel(/due date/i);
+    await expect(dueDateInput).toHaveAttribute('min', today);
+    await dialog.getByLabel(/title/i).fill('Today Audit Report');
+    await dueDateInput.fill(yesterday);
+    await dialog.getByRole('button', { name: /create task/i }).click();
+    await expect(
+      dialog.getByText(/due date must be today or a future date\./i),
+    ).toBeVisible();
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/past-due-date-validation.png` });
+    }
+
+    await dueDateInput.fill(today);
     await dialog.getByRole('button', { name: /create task/i }).click();
     await expect(dialog).toBeHidden();
 
@@ -353,12 +382,12 @@ test.describe('TaskFlow End-to-End', () => {
     dialog = page.getByRole('dialog');
     await dialog.getByLabel(/title/i).fill('Completed Archive Task');
     await dialog.getByLabel(/status/i).selectOption('COMPLETED');
-    await dialog.getByLabel(/due date/i).fill('2026-12-20');
+    await dialog.getByLabel(/due date/i).fill(futureDate);
     await dialog.getByRole('button', { name: /create task/i }).click();
     await expect(dialog).toBeHidden();
 
-    // Verify Overdue badge is visible
-    await expect(page.locator('tbody').getByText('Overdue', { exact: true })).toBeVisible();
+    // Verify Due Today badge is visible
+    await expect(page.locator('tbody').getByText('Due Today', { exact: true })).toBeVisible();
 
     // Filter by status COMPLETED and search
     await page.locator('#tasks-status-filter').selectOption('COMPLETED');
@@ -370,7 +399,7 @@ test.describe('TaskFlow End-to-End', () => {
 
     await page.getByLabel(/^search$/i).fill('Audit');
     await expect(page.locator('tbody tr')).toHaveCount(1);
-    await expect(page.locator('tbody').getByText('Overdue Audit Report')).toBeVisible();
+    await expect(page.locator('tbody').getByText('Today Audit Report')).toBeVisible();
 
     // Dashboard reflects 50% completion and overdue count
     await page.getByRole('link', { name: /dashboard/i }).click();
