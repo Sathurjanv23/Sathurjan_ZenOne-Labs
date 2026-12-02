@@ -55,9 +55,9 @@ export function LoginForm() {
   const pending = isSubmitting || loginMutation.isPending;
 
   return (
-    <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-7 shadow-[var(--shadow-md)] sm:p-9">
-      <div className="mb-6">
-        <div className="mb-4 inline-flex items-center gap-2">
+    <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-md)] sm:p-7">
+      <div className="mb-4">
+        <div className="mb-3 inline-flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
             <CheckSquare
               className="h-5 w-5 text-[var(--primary)]"
@@ -68,10 +68,10 @@ export function LoginForm() {
             TaskFlow
           </span>
         </div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text)]">
+        <h1 className="text-2xl font-bold leading-tight tracking-tight text-[var(--text)] sm:text-[26px]">
           Sign in
         </h1>
-        <p className="mt-1.5 text-sm text-[var(--muted)]">
+        <p className="mt-1 text-sm text-[var(--muted)]">
           Sign in to access your personal tasks and deadlines.
         </p>
       </div>
@@ -94,7 +94,7 @@ export function LoginForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
         <div>
           <label
             htmlFor="login-email"
@@ -176,7 +176,7 @@ export function LoginForm() {
         </div>
       </form>
 
-      <p className="mt-6 text-center text-sm text-[var(--muted)]">
+      <p className="mt-4 text-center text-sm text-[var(--muted)]">
         Don&apos;t have an account?{' '}
         <Link
           href="/register"
