@@ -44,6 +44,11 @@ export async function apiFetch<T>(
     }
   }
 
+  const resolvedTimeZone =
+    typeof Intl !== 'undefined'
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined;
+
   let response: Response;
   try {
     response = await fetch(`/api${normalizedPath}`, {
@@ -53,6 +58,7 @@ export async function apiFetch<T>(
       cache: 'no-store',
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(resolvedTimeZone ? { 'X-Timezone': resolvedTimeZone } : {}),
         ...init.headers,
       },
     });

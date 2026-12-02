@@ -2,7 +2,7 @@
 
 Personal task manager built as a modular monolith with an independent Next.js frontend and NestJS REST API backed by PostgreSQL.
 
-> **Status:** Phase 05.1 release hardening complete (authentication & RBAC hardened, dependency advisories remediated/documented, API & PostgreSQL performance verified, accessibility & E2E stability verified).
+> **Status:** Phase 06 release readiness complete (SaaS landing page, Kanban board via `PUT /tasks/:id`, timezone-aligned due-date validation, security audit, Lighthouse verification, and Neon/Render/Vercel deployment configuration).
 
 ## Live Links
 
@@ -89,15 +89,27 @@ npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ```
 
-### 4. Provision an Optional Admin Account (Development DB)
+### 4. Provision Optional Admin & Demo Accounts
 
-Run `admin:provision` against `apps/api` (uses `apps/api/.env` targeting the `taskflow` development database, not `taskflow_test`):
+Run `admin:provision` or `demo:seed` against `apps/api` (targets `DIRECT_URL` / `DATABASE_URL`):
 
 ```powershell
+# Optional Admin account (secret — never publish)
 $env:ADMIN_EMAIL="admin@example.com"
 $env:ADMIN_PASSWORD="<12-to-128-char-secret>"
 npm --prefix apps/api run admin:provision
+
+# Optional idempotent Reviewer Demo USER account (6 synthetic tasks)
+$env:DEMO_EMAIL="demo@example.com"
+$env:DEMO_PASSWORD="<12-to-128-char-demo-password>"
+npm --prefix apps/api run demo:seed
 ```
+
+### 5. Calendar Date & Timezone Policy
+
+- `dueDate` is stored as a calendar date (`YYYY-MM-DD`).
+- Frontend `apiFetch` attaches `X-Timezone` (browser IANA timezone, e.g., `Asia/Colombo`), and `POST /tasks` / `PUT /tasks/:id` validate due dates against `today` in that timezone (defaulting to `UTC` if omitted or invalid).
+- Existing overdue tasks remain editable and completable via `PUT /tasks/:id` when `dueDate` is unchanged.
 
 ## Verification Commands
 

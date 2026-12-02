@@ -5,7 +5,10 @@ import { UserEntity } from './entities/user.entity';
 import { InitialSchema1700000000000 } from './migrations/1700000000000-InitialSchema';
 import { AddTasksCreatedAtIndex1700000001000 } from './migrations/1700000001000-AddTasksCreatedAtIndex';
 
-const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+const databaseUrl =
+  process.env.DIRECT_URL ||
+  process.env.DATABASE_URL_UNPOOLED ||
+  process.env.DATABASE_URL;
 
 if (!databaseUrl) {
   throw new Error(

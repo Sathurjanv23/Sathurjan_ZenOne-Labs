@@ -20,10 +20,16 @@
 - **Input Validation & Body Limits:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`), `100kb` JSON body limit (`AllExceptionsFilter` returns `413 PAYLOAD_TOO_LARGE`), Helmet security headers, `Cache-Control: no-store` on auth/task/admin endpoints, and `sanitizeString` log sanitization.
 - **SQL Injection & LIKE Escaping:** Parameterized TypeORM queries; `escapeLikePattern` escapes `\`, `%`, `_` with `ESCAPE '\'`.
 
-## 4. Dependency Audit Summary (Phase 05.1)
+## 4. Calendar Date & Timezone Policy
+- `dueDate` is stored and transmitted as a timezone-independent calendar date (`YYYY-MM-DD`).
+- Browser requests via `apiFetch` attach `X-Timezone` with the resolved IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), e.g. `Asia/Colombo`.
+- `POST /tasks` and `PUT /tasks/:id` validate `X-Timezone` via `Intl.DateTimeFormat` and compute `today` in that timezone (falling back to `UTC` if absent or invalid). Because valid IANA timezones lie within `[UTC-12:00, UTC+14:00]`, clients cannot spoof arbitrary past dates while midnight boundaries (including `Asia/Colombo` UTC+05:30) align across frontend and backend.
+- Existing overdue tasks remain editable/completable via `PUT /tasks/:id` when `dueDate` is unchanged.
+
+## 5. Dependency Audit Summary (`npm audit --omit=dev`)
 - **API (`apps/api`):**
   - Remediated: upgraded `zod` `^3.24.2` → `^4.6.7`, eliminating **1 high** production advisory (`1243066`).
-  - Remaining: **0 critical, 0 high, 4 moderate** (`typeorm@0.3.31` transitive `glob@10.5.0` / `minimatch@9.0.9`, and dev-only `@nestjs/cli` `glob@13.0.6`). Not exposed to untrusted user glob input; major `typeorm@1.x` upgrade deferred.
+  - Remaining production advisories: **0 critical, 0 high, 3 moderate** (`typeorm@0.3.31` transitive `glob` / `minimatch` — `GHSA-3g3m-2fjr-6pw4`, `GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`). Not exposed to untrusted user glob input; major `typeorm@1.x` upgrade deferred.
 - **Web (`apps/web`):**
   - Remediated: upgraded `vitest` `^3.0.5` → `^5.1.2` and `@testing-library/jest-dom` → `^8.0.0`, eliminating **2 critical** (`tinypool`) and **2 moderate** (`vitest`, `@vitest/mocker`) dev advisories.
-  - Remaining: **0 critical, 1 high, 1 moderate** (`next@15.5.29` internal `postcss@8.4.31` advisories `1117015`, `1124252`, `1130709`, `1139510`). Build-time only on trusted application CSS; Next.js 16 major upgrade deferred.
+  - Remaining production advisories: **0 critical, 1 high, 1 moderate** (`next@15.5.29` internal `postcss` — `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`). Build-time only on trusted application CSS; Next.js 16 major upgrade deferred.

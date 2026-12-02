@@ -29,6 +29,36 @@ export function addDaysToYmd(ymd: string, days: number): string {
   return `${year}-${month}-${day}`;
 }
 
+export function getCalendarTodayYmd(
+  timeZone?: string,
+  now: Date = new Date(),
+): string {
+  let resolvedTimeZone = 'UTC';
+  if (timeZone && timeZone.trim().length > 0) {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() }).format(now);
+      resolvedTimeZone = timeZone.trim();
+    } catch {
+      resolvedTimeZone = 'UTC';
+    }
+  }
+
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: resolvedTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+  if (!year || !month || !day) {
+    return now.toISOString().slice(0, 10);
+  }
+  return `${year}-${month}-${day}`;
+}
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -36,12 +66,12 @@ export class TasksService {
     private readonly tasksRepository: Repository<TaskEntity>,
   ) {}
 
-  private getServerTodayYmd(): string {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  async create(ownerId: string, dto: CreateTaskDto): Promise<TaskResponseDto> {
-    const today = this.getServerTodayYmd();
+  async create(
+    ownerId: string,
+    dto: CreateTaskDto,
+    timeZone?: string,
+  ): Promise<TaskResponseDto> {
+    const today = getCalendarTodayYmd(timeZone);
     if (dto.dueDate < today) {
       throw new BadRequestException({
         code: 'VALIDATION_ERROR',
@@ -229,9 +259,10 @@ export class TasksService {
     ownerId: string,
     taskId: string,
     dto: UpdateTaskDto,
+    timeZone?: string,
   ): Promise<TaskResponseDto> {
     const existing = await this.findOne(ownerId, taskId);
-    const today = this.getServerTodayYmd();
+    const today = getCalendarTodayYmd(timeZone);
     if (dto.dueDate !== existing.dueDate && dto.dueDate < today) {
       throw new BadRequestException({
         code: 'VALIDATION_ERROR',
