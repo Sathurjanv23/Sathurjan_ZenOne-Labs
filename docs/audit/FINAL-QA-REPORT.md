@@ -27,10 +27,10 @@ Measured via headless Chromium (`npx lighthouse`) against `http://localhost:3000
 | `/` (Landing) | `100` | `100` | `96` | `100` |
 | `/login` | `98` | `100` | `96` | `100` |
 | `/register` | `98` | `100` | `96` | `100` |
-| `/dashboard` (Auth) | `94` | `100` | `96` | `100` |
-| `/tasks` (Auth) | `96` | `98` *(fixed `h3->h2`)* | `96` | `100` |
-| `/board` (Auth) | `95` | `100` | `96` | `100` |
-| `/admin` (Admin) | `96` | `100` | `96` | `100` |
+| `/dashboard` (Auth) | `96` | `100` | `100` | `100` |
+| `/tasks` (Auth) | `96` | `100` | `100` | `100` |
+| `/board` (Auth) | `92` | `100` | `100` | `100` |
+| `/admin` (Admin) | `96` | `100` | `100` | `100` |
 
 ## 4. Cross-Browser & Responsive Compatibility
 - Verified **Chromium**, **Firefox 159.0**, and **Playwright WebKit 27.2** on landing, `/register` (`1280×720` single-viewport fit), registration/login, task CRUD, Kanban status persistence across reload, and `360×640` mobile layout (zero horizontal overflow).

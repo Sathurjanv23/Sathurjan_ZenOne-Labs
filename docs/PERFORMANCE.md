@@ -30,9 +30,19 @@
 - **Route First Load JS:**
   - `/` (`119 kB`), `/_not-found` (`103 kB`), `/admin` (`122 kB`), `/login` (`158 kB`), `/register` (`158 kB`), `/tasks` (`162 kB`), `/dashboard` (`163 kB`).
 
-## 5. Lighthouse Audits (Docker Production Build, Post-Redesign)
-Measured with headless Chromium against `http://localhost:3000`:
-| Route | Performance | Accessibility | Best Practices | SEO |
-|---|---|---|---|---|
-| `/` (Landing) | `100` | `100` | `96` | `100` |
-| `/login` | `98` | `100` | `96` | `100` |
+## 5. Lighthouse Audits (Docker Production Build, Post-Optimization)
+Measured with headless Chromium (`npx lighthouse`, mobile throttling) against `http://localhost:3000` (with authenticated session cookies for protected routes, verified via `finalDisplayedUrl`):
+| Route | Performance | Accessibility | Best Practices | SEO | LCP | CLS | TBT |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `/` (Landing) | `100` | `100` | `96` | `100` | `793 ms` | `0` | `35 ms` |
+| `/login` | `98` | `100` | `96` | `100` | `2192 ms` | `0` | `69 ms` |
+| `/register` | `98` | `100` | `96` | `100` | `2319 ms` | `0` | `95 ms` |
+| `/dashboard` (Auth) | `96` | `100` | `100` | `100` | `2582 ms` | `0.008` | `104 ms` |
+| `/tasks` (Auth) | `96` | `100` | `100` | `100` | `2584 ms` | `0` | `111 ms` |
+| `/board` (Auth) | `92` | `100` | `100` | `100` | `2893 ms` | `0` | `213 ms` |
+| `/admin` (Admin) | `96` | `100` | `100` | `100` | `2646 ms` | `0.010` | `76 ms` |
+
+- **Optimizations Applied:**
+  - Added `apps/web/src/app/icon.svg` and `apps/web/public/favicon.ico`, eliminating `/favicon.ico` `404` console errors and raising Best Practices to `100` on all authenticated routes.
+  - Updated `/dashboard` loading skeleton (`apps/web/src/app/(protected)/dashboard/page.tsx`) to render both 4-card rows, reducing Dashboard CLS from `0.092` to `0.008`.
+  - Remaining `96` Best Practices on `/`, `/login`, `/register` is solely due to the intentional `401` response on `GET /api/auth/me` when unauthenticated.
