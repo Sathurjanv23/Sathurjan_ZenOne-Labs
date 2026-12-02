@@ -26,6 +26,6 @@
 - **Result:** **0 exposed credentials, tokens, or connection strings.** All `.env` / `.env.*` and `.neon` files are excluded via `.gitignore`; `.env.example` files contain placeholders only.
 
 ## 5. Dependency Audit (`npm audit --omit=dev`)
-- **`apps/api`:** `0 critical, 0 high, 3 moderate` (`glob`/`minimatch` inside `typeorm@0.3.31` — `GHSA-3g3m-2fjr-6pw4`, `GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`). Not reachable via untrusted user input; major `typeorm@1.x` upgrade deferred.
-- **`apps/web`:** `0 critical, 1 high, 1 moderate` (`postcss` bundled inside `next@15.5.29` — `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`). Build-time CSS compilation only on trusted styles; Next.js 16 major upgrade deferred.
+- **`apps/api`:** `0 critical, 0 high, 3 moderate` (`typeorm@0.3.31` transitive `glob@10.5.0` / `minimatch@9.0.9` — `GHSA-3g3m-2fjr-6pw4`, `GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`). Not reachable via untrusted user input or runtime (`AppModule` registers entity/migration classes explicitly); major `typeorm@1.x` upgrade deferred.
+- **`apps/web`:** **0 vulnerabilities** (`0 critical, 0 high, 0 moderate, 0 low` in both `npm audit` and `npm audit --omit=dev`) after adding `overrides.postcss: "^8.5.34"` to patch `next@15.5.29`'s nested `postcss@8.4.31` (`GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`).
 - `@dnd-kit/core` / `@dnd-kit/utilities`: Compatible with React 19 and zero audit advisories reported.

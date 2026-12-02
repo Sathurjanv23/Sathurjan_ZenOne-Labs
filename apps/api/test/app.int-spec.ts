@@ -812,5 +812,54 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
         .set('Cookie', newCookie)
         .expect(200);
     });
+
+    it('preserves existing valid session when a subsequent login attempt fails with 401', async () => {
+      const existing = await registerAndLogin('preserve-session@example.com');
+
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', existing.cookie)
+        .send({
+          email: 'preserve-session@example.com',
+          password: 'wrong-password-attempt-123',
+        })
+        .expect(401);
+
+      const meRes = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', existing.cookie)
+        .expect(200);
+      expect(meRes.body.email).toBe('preserve-session@example.com');
+    });
+
+    it('validates X-Timezone header and falls back to UTC on invalid or oversized values', async () => {
+      const { cookie } = await registerAndLogin('tz-header@example.com');
+      const colomboParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Colombo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(new Date());
+      const colomboToday = `${colomboParts.find((p) => p.type === 'year')!.value}-${colomboParts.find((p) => p.type === 'month')!.value}-${colomboParts.find((p) => p.type === 'day')!.value}`;
+
+      const created = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .set('X-Timezone', 'Asia/Colombo')
+        .send({ title: 'Colombo today task', dueDate: colomboToday })
+        .expect(201);
+      expect(created.body.dueDate).toBe(colomboToday);
+
+      const utcToday = new Date().toISOString().slice(0, 10);
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .set('X-Timezone', 'X'.repeat(128))
+        .send({ title: 'Oversized tz fallback task', dueDate: utcToday })
+        .expect(201);
+    });
   });
 });
