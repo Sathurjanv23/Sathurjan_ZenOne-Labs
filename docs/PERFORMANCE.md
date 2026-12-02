@@ -29,4 +29,10 @@
 - **Shared First Load JS:** `103 kB`
 - **Route First Load JS:**
   - `/` (`119 kB`), `/_not-found` (`103 kB`), `/admin` (`122 kB`), `/login` (`158 kB`), `/register` (`158 kB`), `/tasks` (`162 kB`), `/dashboard` (`163 kB`).
-- Visual/Lighthouse performance verification will be repeated after the Phase 05.2 UI redesign.
+
+## 5. Lighthouse Audits (Docker Production Build, Post-Redesign)
+Measured with headless Chromium against `http://localhost:3000`:
+| Route | Performance | Accessibility | Best Practices | SEO |
+|---|---|---|---|---|
+| `/` (Landing) | `100` | `100` | `96` | `100` |
+| `/login` | `98` | `100` | `96` | `100` |
