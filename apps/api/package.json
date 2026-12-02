@@ -15,7 +15,8 @@
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:run:prod": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
-    "admin:provision": "ts-node -r tsconfig-paths/register src/database/provision-admin.ts"
+    "admin:provision": "ts-node -r tsconfig-paths/register src/database/provision-admin.ts",
+    "demo:seed": "ts-node -r tsconfig-paths/register src/database/seed-demo.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.12",
