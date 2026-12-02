@@ -1,8 +1,13 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { ApiRequestError } from '@/lib/api/client';
-import { queryKeys } from '@/lib/api/query-keys';
+import { BoardFilterParams, queryKeys } from '@/lib/api/query-keys';
 import {
   createTask,
   deleteTask,
@@ -16,6 +21,7 @@ import {
   PaginatedTasks,
   TaskItem,
   TaskStats,
+  TaskStatus,
   UpdateTaskPayload,
 } from '@/types/api';
 
@@ -23,6 +29,30 @@ export function useTasksList(params: ListTasksParams) {
   return useQuery<PaginatedTasks, ApiRequestError>({
     queryKey: queryKeys.tasks.list(params),
     queryFn: ({ signal }) => listTasks(params, signal),
+  });
+}
+
+export function useBoardColumnTasks(
+  status: TaskStatus,
+  filters: BoardFilterParams,
+) {
+  return useInfiniteQuery<PaginatedTasks, ApiRequestError>({
+    queryKey: queryKeys.tasks.boardColumn(status, filters),
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      listTasks(
+        {
+          page: Number(pageParam) || 1,
+          limit: 20,
+          sort: 'dueDate',
+          order: 'asc',
+          status,
+          ...filters,
+        },
+        signal,
+      ),
+    getNextPageParam: (lastPage) =>
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
   });
 }
 
@@ -41,6 +71,9 @@ export function useCreateTask() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.tasks.boardColumns(),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
       ]);
     },
@@ -59,6 +92,9 @@ export function useUpdateTask() {
     onSuccess: async (_data, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.tasks.boardColumns(),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.tasks.detail(variables.id),
@@ -77,6 +113,9 @@ export function useDeleteTask() {
       queryClient.removeQueries({ queryKey: queryKeys.tasks.detail(id) });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.lists() }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.tasks.boardColumns(),
+        }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tasks.statsAll() }),
       ]);
     },
