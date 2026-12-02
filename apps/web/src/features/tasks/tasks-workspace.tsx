@@ -646,9 +646,9 @@ export function TasksWorkspace() {
                 <Card key={task.id}>
                   <CardContent className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-medium text-[var(--text)]">
+                      <h2 className="font-medium text-[var(--text)]">
                         {task.title}
-                      </h3>
+                      </h2>
                       <TaskStatusBadge status={task.status} />
                     </div>
 

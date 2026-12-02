@@ -29,7 +29,7 @@
 ## 5. Dependency Audit Summary (`npm audit --omit=dev`)
 - **API (`apps/api`):**
   - Remediated: upgraded `zod` `^3.24.2` → `^4.6.7`, eliminating **1 high** production advisory (`1243066`).
-  - Remaining production advisories: **0 critical, 0 high, 3 moderate** (`typeorm@0.3.31` transitive `glob` / `minimatch` — `GHSA-3g3m-2fjr-6pw4`, `GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`). Not exposed to untrusted user glob input; major `typeorm@1.x` upgrade deferred.
+  - Remaining production advisories: **0 critical, 0 high, 3 moderate** (`typeorm@0.3.31` transitive `glob@10.5.0` / `minimatch@9.0.9` — `GHSA-3g3m-2fjr-6pw4`, `GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`). `AppModule` passes explicit entity/migration class arrays rather than string globs, so `glob`/`minimatch` are not reachable at runtime; major `typeorm@1.x` upgrade deferred.
 - **Web (`apps/web`):**
-  - Remediated: upgraded `vitest` `^3.0.5` → `^5.1.2` and `@testing-library/jest-dom` → `^8.0.0`, eliminating **2 critical** (`tinypool`) and **2 moderate** (`vitest`, `@vitest/mocker`) dev advisories.
-  - Remaining production advisories: **0 critical, 1 high, 1 moderate** (`next@15.5.29` internal `postcss` — `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`). Build-time only on trusted application CSS; Next.js 16 major upgrade deferred.
+  - Remediated: upgraded `vitest` `^3.0.5` → `^5.1.2`, `@testing-library/jest-dom` → `^8.0.0`, and pinned `overrides.postcss` to `^8.5.34` (eliminating `postcss@8.4.31` advisories `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`).
+  - Remaining production & dev advisories: **0 critical, 0 high, 0 moderate, 0 low** (`npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**).
