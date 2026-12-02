@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="apps/web/public/brand/taskflow-logo.svg" alt="TaskFlow logo" height="40" />
+</p>
+
 # TaskFlow
 
 Personal task manager built as a modular monolith with an independent Next.js frontend and NestJS REST API backed by PostgreSQL.

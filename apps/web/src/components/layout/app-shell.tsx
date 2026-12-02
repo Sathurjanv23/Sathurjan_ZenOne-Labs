@@ -4,7 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  CheckSquare,
   Columns3,
   LayoutDashboard,
   ListTodo,
@@ -14,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useLogout } from '@/hooks/use-auth';
@@ -64,15 +64,9 @@ export function AppShell({ user, children }: AppShellProps) {
       <header className="flex h-16 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 lg:hidden">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2.5 font-semibold tracking-tight text-[var(--text)]"
+          className="inline-flex items-center"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
-            <CheckSquare
-              className="h-4 w-4 text-[var(--primary)]"
-              aria-hidden="true"
-            />
-          </span>
-          <span>TaskFlow</span>
+          <BrandLogo />
         </Link>
         <button
           type="button"
@@ -146,15 +140,9 @@ export function AppShell({ user, children }: AppShellProps) {
           <div className="flex h-16 items-center border-b border-[var(--border)] px-5">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--text)]"
+              className="inline-flex items-center"
             >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
-                <CheckSquare
-                  className="h-4 w-4 text-[var(--primary)]"
-                  aria-hidden="true"
-                />
-              </span>
-              <span>TaskFlow</span>
+              <BrandLogo />
             </Link>
           </div>
 

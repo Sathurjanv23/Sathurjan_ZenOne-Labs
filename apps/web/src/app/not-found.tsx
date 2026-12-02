@@ -1,16 +1,13 @@
 import Link from 'next/link';
-import { CheckSquare } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/brand-logo';
 
 export default function NotFoundPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-6 py-16">
       <div className="w-full max-w-md rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-8 text-center shadow-[var(--shadow-md)]">
-        <span className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary-soft)]">
-          <CheckSquare
-            className="h-5 w-5 text-[var(--primary)]"
-            aria-hidden="true"
-          />
-        </span>
+        <div className="flex justify-center">
+          <BrandLogo variant="icon" size="lg" />
+        </div>
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-[var(--text)]">
           Page not found
         </h1>

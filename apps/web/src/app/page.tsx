@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { LandingHeader } from '@/features/landing/landing-header';
 import { LandingHeroActions } from '@/features/landing/landing-hero-actions';
+import { BrandLogo } from '@/components/ui/brand-logo';
 
 const FEATURES = [
   {
@@ -451,13 +452,8 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t border-[var(--border)] bg-[var(--bg)] py-10">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
-              <CheckSquare
-                className="h-4 w-4 text-[var(--primary)]"
-                aria-hidden="true"
-              />
-            </span>
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="icon" />
             <div>
               <p className="text-sm font-semibold text-[var(--text)]">
                 TaskFlow
