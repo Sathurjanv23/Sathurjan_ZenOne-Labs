@@ -16,8 +16,8 @@
 - [ ] **Merge Audit PR** manually on GitHub into `main`
 - [ ] **Neon PostgreSQL:** Copy pooled (`DATABASE_URL`) and direct (`DIRECT_URL`) SSL connection strings from `Zenone Labs` -> `production`
 - [ ] **Render Backend:** Deploy Docker service (`Root Directory: apps/api`, `Health Check Path: /health/ready`, `NODE_ENV=production`)
-- [ ] **Vercel Frontend:** Deploy Next.js app (`Root Directory: apps/web`, `BACKEND_URL=<Render URL>`)
-- [ ] **Exact Origin Lock:** Update `APP_ORIGIN=<Vercel URL>` on Render and redeploy
+- [ ] **Netlify Frontend:** Deploy Next.js app via `netlify.toml` (`Base: apps/web`, `Publish: .next`, `BACKEND_URL=<Render URL>`)
+- [ ] **Exact Origin Lock:** Update `APP_ORIGIN=<Netlify URL>` on Render and redeploy
 - [ ] **Seed Demo Account:** Run `npm --prefix apps/api run demo:seed` against Neon `production`
 - [ ] **Live HTTPS Smoke Test (Incognito + Mobile):**
   - [ ] Verify `/` landing page, `/register`, `/login`, and `__Host-taskflow_session` cookie
