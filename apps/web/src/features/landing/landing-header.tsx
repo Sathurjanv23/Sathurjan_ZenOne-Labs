@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckSquare, Menu, X } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { useSession } from '@/hooks/use-auth';
 
 const NAV_LINKS = [
@@ -27,15 +28,9 @@ export function LandingHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--text)]"
+          className="inline-flex items-center"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
-            <CheckSquare
-              className="h-4 w-4 text-[var(--primary)]"
-              aria-hidden="true"
-            />
-          </span>
-          <span>TaskFlow</span>
+          <BrandLogo />
         </Link>
 
         <nav

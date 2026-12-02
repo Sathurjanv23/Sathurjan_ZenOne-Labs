@@ -4,8 +4,9 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckSquare, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLogin } from '@/hooks/use-auth';
@@ -57,16 +58,8 @@ export function LoginForm() {
   return (
     <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-md)] sm:p-7">
       <div className="mb-4">
-        <div className="mb-3 inline-flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-soft)]">
-            <CheckSquare
-              className="h-5 w-5 text-[var(--primary)]"
-              aria-hidden="true"
-            />
-          </span>
-          <span className="text-base font-semibold tracking-tight text-[var(--text)]">
-            TaskFlow
-          </span>
+        <div className="mb-3">
+          <BrandLogo />
         </div>
         <h1 className="text-2xl font-bold leading-tight tracking-tight text-[var(--text)] sm:text-[26px]">
           Sign in
