@@ -25,10 +25,11 @@ describe('getCalendarTodayYmd timezone midnight boundaries', () => {
     );
   });
 
-  it('falls back to UTC when timezone header is omitted or invalid', () => {
+  it('falls back to UTC when timezone header is omitted, invalid, or oversized', () => {
     const instant = new Date('2026-12-02T23:59:59.000Z');
 
     expect(getCalendarTodayYmd(undefined, instant)).toBe('2026-12-02');
     expect(getCalendarTodayYmd('Invalid/Zone', instant)).toBe('2026-12-02');
+    expect(getCalendarTodayYmd('A'.repeat(128), instant)).toBe('2026-12-02');
   });
 });

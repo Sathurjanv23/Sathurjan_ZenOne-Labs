@@ -58,8 +58,9 @@ export class TasksController {
   async list(
     @CurrentUser() user: AuthUserResponseDto,
     @Query() query: ListTasksQueryDto,
+    @Headers('x-timezone') timeZone?: string,
   ): Promise<PaginatedTasksResponseDto> {
-    return this.tasksService.list(user.id, query);
+    return this.tasksService.list(user.id, query, timeZone);
   }
 
   @Get('stats')
@@ -72,8 +73,9 @@ export class TasksController {
   async stats(
     @CurrentUser() user: AuthUserResponseDto,
     @Query() query: TaskStatsQueryDto,
+    @Headers('x-timezone') timeZone?: string,
   ): Promise<TaskStatsResponseDto> {
-    return this.tasksService.getStats(user.id, query.today);
+    return this.tasksService.getStats(user.id, query.today, timeZone);
   }
 
   @Post()

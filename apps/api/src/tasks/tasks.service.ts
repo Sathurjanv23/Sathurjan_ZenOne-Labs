@@ -34,10 +34,11 @@ export function getCalendarTodayYmd(
   now: Date = new Date(),
 ): string {
   let resolvedTimeZone = 'UTC';
-  if (timeZone && timeZone.trim().length > 0) {
+  const trimmed = timeZone?.trim();
+  if (trimmed && trimmed.length > 0 && trimmed.length <= 64) {
     try {
-      Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() }).format(now);
-      resolvedTimeZone = timeZone.trim();
+      Intl.DateTimeFormat('en-US', { timeZone: trimmed }).format(now);
+      resolvedTimeZone = trimmed;
     } catch {
       resolvedTimeZone = 'UTC';
     }
@@ -97,8 +98,9 @@ export class TasksService {
   async getStats(
     ownerId: string,
     todayInput?: string,
+    timeZone?: string,
   ): Promise<TaskStatsResponseDto> {
-    const today = todayInput ?? new Date().toISOString().slice(0, 10);
+    const today = todayInput ?? getCalendarTodayYmd(timeZone);
     const upcomingEnd = addDaysToYmd(today, 7);
 
     const raw = (await this.tasksRepository
@@ -174,6 +176,7 @@ export class TasksService {
   async list(
     ownerId: string,
     query: ListTasksQueryDto,
+    timeZone?: string,
   ): Promise<PaginatedTasksResponseDto> {
     if (query.dueFrom && query.dueTo && query.dueFrom > query.dueTo) {
       throw new BadRequestException({
@@ -215,7 +218,7 @@ export class TasksService {
     }
 
     if (query.overdue === true) {
-      const today = query.today ?? new Date().toISOString().slice(0, 10);
+      const today = query.today ?? getCalendarTodayYmd(timeZone);
       qb.andWhere('task.due_date < :today AND task.status <> :completedStatus', {
         today,
         completedStatus: TaskStatus.COMPLETED,
