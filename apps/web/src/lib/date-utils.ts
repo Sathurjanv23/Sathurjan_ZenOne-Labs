@@ -12,7 +12,29 @@ export interface DueDateBadgeInfo {
   label: string;
 }
 
-export function getLocalTodayYmd(now: Date = new Date()): string {
+export function getLocalTodayYmd(
+  now: Date = new Date(),
+  timeZone?: string,
+): string {
+  if (timeZone && timeZone.trim().length > 0) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timeZone.trim(),
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(now);
+      const year = parts.find((p) => p.type === 'year')?.value;
+      const month = parts.find((p) => p.type === 'month')?.value;
+      const day = parts.find((p) => p.type === 'day')?.value;
+      if (year && month && day) {
+        return `${year}-${month}-${day}`;
+      }
+    } catch {
+      // Fall back to runtime local calendar date when an invalid timezone is passed.
+    }
+  }
+
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');

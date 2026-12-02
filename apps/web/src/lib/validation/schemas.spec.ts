@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getLocalTodayYmd } from '@/lib/date-utils';
 import {
   DUE_DATE_MIN_ERROR,
   createTaskFormSchema,
@@ -104,5 +105,27 @@ describe('validation schemas', () => {
         DUE_DATE_MIN_ERROR,
       );
     }
+  });
+
+  it('aligns Asia/Colombo and America/New_York midnight boundaries with getLocalTodayYmd', () => {
+    const beforeColomboMidnight = new Date('2026-12-02T18:29:59.000Z');
+    const atColomboMidnight = new Date('2026-12-02T18:30:00.000Z');
+
+    expect(getLocalTodayYmd(beforeColomboMidnight, 'Asia/Colombo')).toBe(
+      '2026-12-02',
+    );
+    expect(getLocalTodayYmd(atColomboMidnight, 'Asia/Colombo')).toBe(
+      '2026-12-03',
+    );
+
+    const beforeNewYorkMidnight = new Date('2026-12-03T04:59:59.000Z');
+    const atNewYorkMidnight = new Date('2026-12-03T05:00:00.000Z');
+
+    expect(getLocalTodayYmd(beforeNewYorkMidnight, 'America/New_York')).toBe(
+      '2026-12-02',
+    );
+    expect(getLocalTodayYmd(atNewYorkMidnight, 'America/New_York')).toBe(
+      '2026-12-03',
+    );
   });
 });

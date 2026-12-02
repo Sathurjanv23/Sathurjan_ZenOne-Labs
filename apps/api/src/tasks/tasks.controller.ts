@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -91,8 +92,9 @@ export class TasksController {
   async create(
     @CurrentUser() user: AuthUserResponseDto,
     @Body() dto: CreateTaskDto,
+    @Headers('x-timezone') timeZone?: string,
   ): Promise<TaskResponseDto> {
-    return this.tasksService.create(user.id, dto);
+    return this.tasksService.create(user.id, dto, timeZone);
   }
 
   @Get(':id')
@@ -127,8 +129,9 @@ export class TasksController {
     @CurrentUser() user: AuthUserResponseDto,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateTaskDto,
+    @Headers('x-timezone') timeZone?: string,
   ): Promise<TaskResponseDto> {
-    return this.tasksService.update(user.id, id, dto);
+    return this.tasksService.update(user.id, id, dto, timeZone);
   }
 
   @Delete(':id')
