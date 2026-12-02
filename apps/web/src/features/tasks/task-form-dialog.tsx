@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast';
 import { useCreateTask, useUpdateTask } from '@/hooks/use-tasks';
 import { ApiRequestError } from '@/lib/api/client';
 import { TaskFormValues, taskFormSchema } from '@/lib/validation/schemas';
-import { TaskItem } from '@/types/api';
+import { TaskItem, TaskStatus } from '@/types/api';
 
 function getLocalTodayYmd(): string {
   const now = new Date();
@@ -26,9 +26,15 @@ export interface TaskFormDialogProps {
   open: boolean;
   onClose: () => void;
   task?: TaskItem | null;
+  defaultStatus?: TaskStatus;
 }
 
-export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
+export function TaskFormDialog({
+  open,
+  onClose,
+  task,
+  defaultStatus = 'TODO',
+}: TaskFormDialogProps) {
   const isEditing = Boolean(task);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const { showToast } = useToast();
@@ -44,7 +50,7 @@ export function TaskFormDialog({ open, onClose, task }: TaskFormDialogProps) {
     defaultValues: {
       title: task?.title ?? '',
       description: task?.description ?? '',
-      status: task?.status ?? 'TODO',
+      status: task?.status ?? defaultStatus,
       dueDate: task?.dueDate ?? getLocalTodayYmd(),
     },
   });

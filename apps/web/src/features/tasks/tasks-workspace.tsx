@@ -1,8 +1,17 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Calendar, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  Calendar,
+  Columns3,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AlertDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -265,10 +274,19 @@ export function TasksWorkspace() {
             Create, filter, and track your personal tasks.
           </p>
         </div>
-        <Button onClick={handleOpenCreate}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New task
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/board"
+            className="inline-flex min-h-10 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--input-border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]"
+          >
+            <Columns3 className="h-4 w-4" aria-hidden="true" />
+            Board View
+          </Link>
+          <Button onClick={handleOpenCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New task
+          </Button>
+        </div>
       </div>
 
       {/* Search, filter & sort controls */}
