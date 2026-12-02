@@ -83,11 +83,10 @@ export class AuthController {
       typeof cookies?.[cookieConfig.name] === 'string'
         ? (cookies[cookieConfig.name] as string)
         : undefined;
+    const { user, rawToken } = await this.authService.login(dto);
     if (previousToken) {
       await this.authService.logout(previousToken);
     }
-
-    const { user, rawToken } = await this.authService.login(dto);
     res.cookie(cookieConfig.name, rawToken, cookieConfig.options);
     return user;
   }

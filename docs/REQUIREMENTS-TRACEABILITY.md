@@ -1,17 +1,22 @@
 # Requirements Traceability Matrix
 
-| Requirement | Implementation | API / UI | Automated Tests | Status |
-|---|---|---|---|---|
-| User registration & password hashing | `apps/api/src/auth/auth.service.ts`, `users.service.ts` | `POST /auth/register`, `/register` | `app.int-spec.ts`, `auth-forms.test.tsx`, `taskflow.spec.ts` | Complete |
-| Session login, rotation & logout | `apps/api/src/auth/auth.controller.ts`, `auth.service.ts` | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | `app.int-spec.ts`, `cookie.config.spec.ts`, `taskflow.spec.ts` | Complete |
-| CSRF Origin & rate limiting | `origin.guard.ts`, `auth-rate-limit.guard.ts` | All write routes, `/auth/register`, `/auth/login` | `origin.guard.spec.ts`, `app.int-spec.ts` | Complete |
-| Personal task CRUD & ownership | `tasks.controller.ts`, `tasks.service.ts`, `tasks-workspace.tsx` | `/tasks`, `/tasks/:id`, `/tasks` UI | `app.int-spec.ts`, `tasks-workspace.test.tsx`, `task-form-dialog.test.tsx`, `taskflow.spec.ts` | Complete |
-| Date-only validation (`YYYY-MM-DD`) | `is-calendar-date.validator.ts`, `date-utils.ts` | `POST/PUT /tasks`, `GET /tasks/stats` | `is-calendar-date.validator.spec.ts`, `schemas.spec.ts`, `app.int-spec.ts` | Complete |
-| Dashboard statistics (Bonus) | `tasks.service.ts` (`getStats`), `dashboard/page.tsx` | `GET /tasks/stats`, `/dashboard` | `app.int-spec.ts`, `dashboard/page.test.tsx`, `taskflow.spec.ts` | Complete |
-| Server-side search & filters (Bonus) | `tasks.service.ts`, `list-tasks-query.dto.ts`, `tasks-workspace.tsx` | `GET /tasks?search=&status=&dueFrom=&dueTo=&overdue=` | `app.int-spec.ts`, `tasks-workspace.test.tsx`, `taskflow.spec.ts` | Complete |
-| Due-date indicators (Bonus) | `date-utils.ts`, `due-date-badge.tsx` | `/dashboard`, `/tasks`, `/board` | `tasks-workspace.test.tsx`, `taskflow.spec.ts` | Complete |
-| Visual Kanban Board (Bonus) | `kanban-board.tsx`, `kanban-column.tsx`, `kanban-task-card.tsx` | `/board` (reuses `GET/POST/PUT/DELETE /tasks`) | `kanban-board.test.tsx`, `taskflow.spec.ts` | Complete |
-| SaaS Product Landing Page | `apps/web/src/app/page.tsx`, `landing-header.tsx`, `landing-hero-actions.tsx` | `/` | `page.test.tsx`, `taskflow.spec.ts` | Complete |
-| Admin RBAC & provisioning (Bonus) | `roles.guard.ts`, `admin.controller.ts`, `provision-admin.ts`, `admin/page.tsx` | `GET /admin/stats`, `GET /admin/users`, `/admin` | `roles.guard.spec.ts`, `app.int-spec.ts`, `admin/page.test.tsx`, `taskflow.spec.ts` | Complete |
-| Health & readiness probes | `health.controller.ts`, `app.module.ts` | `GET /health`, `GET /health/ready` | `health.controller.spec.ts`, Docker healthchecks | Complete |
-| Containerization & CI/CD | `compose.yaml`, `apps/*/Dockerfile`, `.github/workflows/ci.yml` | Local Compose + GitHub Actions | `docker compose ps`, CI `API`, `Web`, `E2E` | Complete |
+> **Note:** The original ZenOne Labs assessment PDF is kept outside the public repository per assessment confidentiality rules; requirements below are traced against the verified project specification ([`docs/SRS.md`](SRS.md)) and Phase 01–07 engineering baselines.
+
+| Requirement | Classification | Implementation Location | Test Evidence | Verification Status | Remaining Limitation |
+|---|---|---|---|---|---|
+| Secure user registration | Mandatory | `apps/api/src/auth/auth.service.ts`, `users.service.ts`, `apps/web/src/features/auth/register-form.tsx` | `app.int-spec.ts`, `auth-forms.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | Live HTTPS verification pending cloud deployment |
+| Secure user authentication & session lifecycle | Mandatory | `apps/api/src/auth/auth.controller.ts`, `cookie.config.ts`, `session-auth.guard.ts` | `app.int-spec.ts`, `cookie.config.spec.ts`, `taskflow.spec.ts` | Verified (Local & CI) | `__Host-taskflow_session` `Secure` flag requires HTTPS in production |
+| Personal task CRUD (title, description, status, due date) | Mandatory | `apps/api/src/tasks/tasks.controller.ts`, `tasks.service.ts`, `apps/web/src/features/tasks/*` | `app.int-spec.ts`, `task-form-dialog.test.tsx`, `tasks-workspace.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | Last-write-wins concurrency on `PUT /tasks/:id` |
+| Calendar date & timezone validation | Mandatory | `is-calendar-date.validator.ts`, `tasks.service.ts` (`getCalendarTodayYmd`), `apps/web/src/lib/date-utils.ts` | `is-calendar-date.validator.spec.ts`, `tasks.service.spec.ts`, `schemas.spec.ts`, `app.int-spec.ts` | Verified (Local & CI) | `X-Timezone` is a client calendar preference bounded by valid IANA zones |
+| Responsive frontend | Mandatory | `apps/web/src/app/**`, `apps/web/src/components/**`, `apps/web/src/features/**` | `taskflow.spec.ts` (360px mobile + desktop), Phase 05.2 screenshots | Verified (Chromium) | Physical iOS/Android & Safari not tested; Playwright Chromium verified |
+| REST API integration & Swagger docs | Mandatory | `apps/api/src/main.ts`, `apps/web/next.config.ts` (`/api/*` rewrite), `apps/web/src/lib/api/*` | `app.int-spec.ts`, `taskflow.spec.ts` | Verified (Local & CI) | Live `/docs` URL pending Render deployment |
+| PostgreSQL persistence & migrations | Mandatory | `apps/api/src/database/entities/*`, `migrations/*`, `data-source.ts` | `app.int-spec.ts`, `docker compose up --build -d` | Verified (Local & CI) | Neon `production` schema migration pending Render deploy |
+| Public repository & numbered commits | Mandatory | GitHub `Sathurjanv23/Sathurjan_ZenOne-Labs` (`#1`–`#36+`) | `git log --oneline`, GitHub Actions CI | Verified | — |
+| Setup, deployment & reviewer access docs | Mandatory | `README.md`, `docs/DEPLOYMENT.md`, `apps/api/src/database/seed-demo.ts` | `demo:seed` verified idempotently on `taskflow_test` | Verified (Pre-Deploy) | Live URLs and disposable demo credentials pending deploy |
+| Frontend & backend cloud deployment | Mandatory | `apps/api/Dockerfile` (Render), `apps/web/next.config.ts` (Vercel), Neon Postgres | Local Docker Compose production build verified | **Requires Live Deployment** | Pending owner Render + Vercel deployment |
+| Role-based authorization (RBAC) | Bonus | `roles.guard.ts`, `admin.controller.ts`, `provision-admin.ts`, `apps/web/src/app/(protected)/admin/page.tsx` | `roles.guard.spec.ts`, `app.int-spec.ts`, `admin/page.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | — |
+| Server-side search, filters & pagination | Bonus | `tasks.service.ts`, `list-tasks-query.dto.ts`, `tasks-workspace.tsx` | `app.int-spec.ts`, `tasks-workspace.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | Offset pagination; adequate for personal task scale |
+| Dashboard statistics & due-date badges | Bonus | `tasks.service.ts` (`getStats`), `dashboard/page.tsx`, `due-date-badge.tsx` | `app.int-spec.ts`, `dashboard/page.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | — |
+| Visual Kanban Board (`/board`) | Bonus | `apps/web/src/features/board/*` (`@dnd-kit/core`, full `PUT /tasks/:id`) | `kanban-board.test.tsx`, `taskflow.spec.ts` | Verified (Local & CI) | Within-column manual sort order is not persisted (by design) |
+| Automated tests & CI/CD | Bonus | Jest unit + PostgreSQL `test:int` + Vitest + Playwright + `.github/workflows/ci.yml` | 66+ distinct tests, 30/30 repeated Playwright runs, CI green | Verified | — |
+| Docker containerization & health probes | Bonus | `compose.yaml`, `apps/*/Dockerfile`, `health.controller.ts` | `docker compose ps` (3/3 healthy), `health.controller.spec.ts` | Verified | — |
