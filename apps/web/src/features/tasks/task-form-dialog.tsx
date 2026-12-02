@@ -11,16 +11,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useCreateTask, useUpdateTask } from '@/hooks/use-tasks';
 import { ApiRequestError } from '@/lib/api/client';
-import { TaskFormValues, taskFormSchema } from '@/lib/validation/schemas';
+import { getLocalTodayYmd } from '@/lib/date-utils';
+import {
+  TaskFormValues,
+  createTaskFormSchema,
+} from '@/lib/validation/schemas';
 import { TaskItem, TaskStatus } from '@/types/api';
-
-function getLocalTodayYmd(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
 
 export interface TaskFormDialogProps {
   open: boolean;
@@ -40,18 +36,24 @@ export function TaskFormDialog({
   const { showToast } = useToast();
   const createMutation = useCreateTask();
   const updateMutation = useUpdateTask();
+  const todayYmd = getLocalTodayYmd();
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
-    resolver: zodResolver(taskFormSchema),
+    resolver: (values, context, options) =>
+      zodResolver(createTaskFormSchema({ initialDueDate: task?.dueDate }))(
+        values,
+        context,
+        options,
+      ),
     defaultValues: {
       title: task?.title ?? '',
       description: task?.description ?? '',
       status: task?.status ?? defaultStatus,
-      dueDate: task?.dueDate ?? getLocalTodayYmd(),
+      dueDate: task?.dueDate ?? todayYmd,
     },
   });
 
@@ -87,7 +89,9 @@ export function TaskFormDialog({
         if (error.statusCode === 404) {
           setServerError('This task no longer exists.');
         } else {
-          setServerError(error.message);
+          setServerError(
+            error.envelope?.fieldErrors?.dueDate?.[0] ?? error.message,
+          );
         }
       } else {
         setServerError('Unable to save task. Please try again.');
@@ -203,6 +207,7 @@ export function TaskFormDialog({
             <Input
               id="task-due-date"
               type="date"
+              min={todayYmd}
               aria-label="Due date"
               hasError={Boolean(errors.dueDate)}
               aria-describedby={

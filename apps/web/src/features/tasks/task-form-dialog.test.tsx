@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui/toast';
 import * as tasksApi from '@/lib/api/tasks';
+import { addDaysToYmd, getLocalTodayYmd } from '@/lib/date-utils';
 import { createTestQueryClient } from '@/test/test-utils';
 import { TaskItem } from '@/types/api';
 import { TaskFormDialog } from './task-form-dialog';
@@ -137,5 +138,78 @@ describe('TaskFormDialog lifecycle regression', () => {
     expect(screen.getByLabelText(/description/i)).toHaveValue(
       'Beta description',
     );
+  });
+
+  it('sets min=today, rejects manually entered past dates on create, and allows unchanged overdue dates on edit', async () => {
+    const user = userEvent.setup();
+    const today = getLocalTodayYmd();
+    const yesterday = addDaysToYmd(today, -1);
+    const queryClient = createTestQueryClient();
+    const createSpy = vi.spyOn(tasksApi, 'createTask');
+    const updateSpy = vi
+      .spyOn(tasksApi, 'updateTask')
+      .mockResolvedValue({ ...taskA, dueDate: '2020-01-15', status: 'COMPLETED' });
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <TaskFormDialog open={true} onClose={vi.fn()} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const dueDateInput = within(dialog).getByLabelText(/due date/i);
+    expect(dueDateInput).toHaveAttribute('min', today);
+
+    await user.type(within(dialog).getByLabelText(/title/i), 'Past attempt');
+    await user.clear(dueDateInput);
+    await user.type(dueDateInput, yesterday);
+    await user.click(
+      within(dialog).getByRole('button', { name: /create task/i }),
+    );
+
+    expect(
+      await within(dialog).findByText(/due date must be today or a future date\./i),
+    ).toBeInTheDocument();
+    expect(createSpy).not.toHaveBeenCalled();
+
+    const overdueTask: TaskItem = {
+      ...taskA,
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      dueDate: '2020-01-15',
+      status: 'TODO',
+    };
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <TaskFormDialog
+            key={overdueTask.id}
+            open={true}
+            onClose={vi.fn()}
+            task={overdueTask}
+          />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    const editDialog = screen.getByRole('dialog');
+    await user.selectOptions(
+      within(editDialog).getByLabelText(/status/i),
+      'COMPLETED',
+    );
+    await user.click(
+      within(editDialog).getByRole('button', { name: /save changes/i }),
+    );
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(overdueTask.id, {
+        title: overdueTask.title,
+        description: overdueTask.description,
+        status: 'COMPLETED',
+        dueDate: '2020-01-15',
+      });
+    });
   });
 });

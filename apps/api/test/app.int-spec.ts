@@ -495,21 +495,32 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
     });
   });
 
+  function serverTodayYmd(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function addDaysYmd(ymd: string, days: number): string {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().slice(0, 10);
+  }
+
   describe('Dashboard Stats, Search & Filtering', () => {
     it('computes accurate owner-scoped task statistics including overdue, dueToday, upcoming, and completionPercentage', async () => {
       const userA = await registerAndLogin('stats-a@example.com');
       const userB = await registerAndLogin('stats-b@example.com');
+      const today = serverTodayYmd();
+      const overdueDate = addDaysYmd(today, -3);
+      const completedPastDate = addDaysYmd(today, -10);
+      const upcomingDate = addDaysYmd(today, 4);
 
-      await request(app.getHttpServer())
-        .post('/tasks')
-        .set('Origin', APP_ORIGIN)
-        .set('Cookie', userA.cookie)
-        .send({
-          title: 'Overdue Task',
-          status: 'TODO',
-          dueDate: '2026-11-28',
-        })
-        .expect(201);
+      await dataSource.query(
+        `INSERT INTO tasks (owner_id, title, description, status, due_date)
+         VALUES ($1, 'Overdue Task', '', 'TODO', $2),
+                ($1, 'Completed Past Task', '', 'COMPLETED', $3),
+                ($4, 'User B Task', '', 'TODO', $2)`,
+        [userA.userId, overdueDate, completedPastDate, userB.userId],
+      );
 
       await request(app.getHttpServer())
         .post('/tasks')
@@ -518,7 +529,7 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
         .send({
           title: 'Due Today Task',
           status: 'IN_PROGRESS',
-          dueDate: '2026-12-01',
+          dueDate: today,
         })
         .expect(201);
 
@@ -529,34 +540,12 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
         .send({
           title: 'Upcoming Task',
           status: 'TODO',
-          dueDate: '2026-12-05',
-        })
-        .expect(201);
-
-      await request(app.getHttpServer())
-        .post('/tasks')
-        .set('Origin', APP_ORIGIN)
-        .set('Cookie', userA.cookie)
-        .send({
-          title: 'Completed Past Task',
-          status: 'COMPLETED',
-          dueDate: '2026-11-20',
-        })
-        .expect(201);
-
-      await request(app.getHttpServer())
-        .post('/tasks')
-        .set('Origin', APP_ORIGIN)
-        .set('Cookie', userB.cookie)
-        .send({
-          title: 'User B Task',
-          status: 'TODO',
-          dueDate: '2026-11-25',
+          dueDate: upcomingDate,
         })
         .expect(201);
 
       const statsRes = await request(app.getHttpServer())
-        .get('/tasks/stats?today=2026-12-01')
+        .get(`/tasks/stats?today=${today}`)
         .set('Cookie', userA.cookie)
         .expect(200);
 
@@ -569,24 +558,21 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
         dueToday: 1,
         upcoming: 1,
         completionPercentage: 25,
-        today: '2026-12-01',
+        today,
       });
     });
 
     it('filters tasks safely by search, wildcard escaping, status, dueFrom/dueTo, and overdue', async () => {
-      const { cookie } = await registerAndLogin('filter@example.com');
+      const { cookie, userId } = await registerAndLogin('filter@example.com');
+      const today = serverTodayYmd();
+      const pastDate = addDaysYmd(today, -2);
+      const futureDate = addDaysYmd(today, 9);
 
-      await request(app.getHttpServer())
-        .post('/tasks')
-        .set('Origin', APP_ORIGIN)
-        .set('Cookie', cookie)
-        .send({
-          title: '100% Budget Review',
-          description: 'Q4 audit_check',
-          status: 'TODO',
-          dueDate: '2026-11-29',
-        })
-        .expect(201);
+      await dataSource.query(
+        `INSERT INTO tasks (owner_id, title, description, status, due_date)
+         VALUES ($1, '100% Budget Review', 'Q4 audit_check', 'TODO', $2)`,
+        [userId, pastDate],
+      );
 
       await request(app.getHttpServer())
         .post('/tasks')
@@ -596,7 +582,7 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
           title: 'Deploy API',
           description: 'Zero downtime',
           status: 'IN_PROGRESS',
-          dueDate: '2026-12-10',
+          dueDate: futureDate,
         })
         .expect(201);
 
@@ -621,16 +607,122 @@ describe('TaskFlow API Integration (PostgreSQL)', () => {
       expect(statusRes.body.items[0].title).toBe('Deploy API');
 
       const overdueRes = await request(app.getHttpServer())
-        .get('/tasks?overdue=true&today=2026-12-01')
+        .get(`/tasks?overdue=true&today=${today}`)
         .set('Cookie', cookie)
         .expect(200);
       expect(overdueRes.body.items).toHaveLength(1);
       expect(overdueRes.body.items[0].title).toBe('100% Budget Review');
 
       await request(app.getHttpServer())
-        .get('/tasks?dueFrom=2026-12-15&dueTo=2026-12-01')
+        .get(`/tasks?dueFrom=${futureDate}&dueTo=${today}`)
         .set('Cookie', cookie)
         .expect(400);
+    });
+  });
+
+  describe('Task Due-Date Validation (Current & Future Only)', () => {
+    it('rejects past dates on POST /tasks, accepts today and tomorrow, and preserves overdue task edits', async () => {
+      const { cookie, userId } = await registerAndLogin('duedate@example.com');
+      const today = serverTodayYmd();
+      const yesterday = addDaysYmd(today, -1);
+      const tomorrow = addDaysYmd(today, 1);
+      const olderPast = addDaysYmd(today, -5);
+      const anotherPast = addDaysYmd(today, -2);
+
+      // Yesterday rejected
+      const pastRes = await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({ title: 'Past task', dueDate: yesterday })
+        .expect(400);
+      expect(pastRes.body.fieldErrors?.dueDate).toContain(
+        'Due date must be today or a future date.',
+      );
+
+      // Today accepted
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({ title: 'Today task', dueDate: today })
+        .expect(201);
+
+      // Tomorrow accepted
+      await request(app.getHttpServer())
+        .post('/tasks')
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({ title: 'Tomorrow task', dueDate: tomorrow })
+        .expect(201);
+
+      // Insert historical overdue task
+      const inserted = (await dataSource.query(
+        `INSERT INTO tasks (owner_id, title, description, status, due_date)
+         VALUES ($1, 'Historical Overdue', 'Old desc', 'TODO', $2)
+         RETURNING id`,
+        [userId, olderPast],
+      )) as { id: string }[];
+      const overdueId = inserted[0].id;
+
+      // Full PUT keeping unchanged past dueDate succeeds (title/description/status)
+      const moved = await request(app.getHttpServer())
+        .put(`/tasks/${overdueId}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Historical Overdue Updated',
+          description: 'Still overdue',
+          status: 'IN_PROGRESS',
+          dueDate: olderPast,
+        })
+        .expect(200);
+      expect(moved.body.status).toBe('IN_PROGRESS');
+      expect(moved.body.dueDate).toBe(olderPast);
+
+      // Marking overdue task COMPLETED succeeds
+      const completed = await request(app.getHttpServer())
+        .put(`/tasks/${overdueId}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Historical Overdue Updated',
+          description: 'Done now',
+          status: 'COMPLETED',
+          dueDate: olderPast,
+        })
+        .expect(200);
+      expect(completed.body.status).toBe('COMPLETED');
+
+      // Changing dueDate to another past date is rejected
+      const badUpdate = await request(app.getHttpServer())
+        .put(`/tasks/${overdueId}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Historical Overdue Updated',
+          description: 'Done now',
+          status: 'COMPLETED',
+          dueDate: anotherPast,
+        })
+        .expect(400);
+      expect(badUpdate.body.fieldErrors?.dueDate).toContain(
+        'Due date must be today or a future date.',
+      );
+
+      // Changing dueDate to tomorrow succeeds
+      const rescheduled = await request(app.getHttpServer())
+        .put(`/tasks/${overdueId}`)
+        .set('Origin', APP_ORIGIN)
+        .set('Cookie', cookie)
+        .send({
+          title: 'Historical Overdue Updated',
+          description: 'Rescheduled',
+          status: 'TODO',
+          dueDate: tomorrow,
+        })
+        .expect(200);
+      expect(rescheduled.body.dueDate).toBe(tomorrow);
     });
   });
 
